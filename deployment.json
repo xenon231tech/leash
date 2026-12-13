@@ -1,10 +1,10 @@
 {
   "network": "stellar:testnet",
-  "version": 4,
-  "vaultContractId": "CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W",
-  "wasmHash": "d54e7b0817f646006e5e2945bb8356aedf5786baed48ffb2dffb3d9bfddad10f",
-  "uploadTx": "281c6c766a04a1ebc4e9fa3eb4b50d8dbd09eac4270771a26a8f0061d64c07dd",
-  "createTx": "e37e73a2c8e4f6e3aa30676bbb824a060de0966a3a08601df1fe0e076ed731df",
+  "version": 5,
+  "vaultContractId": "CAJCXQB7T7GEUB7FHG36JEVVQJAJJSVD3U7OMFL6QQJ4MTT2TA5WLGII",
+  "wasmHash": "4e2d20ed7b5e73b13b5f317561091a6fff38707c07e3328bb6aef6f2c8b424e6",
+  "uploadTx": "f627cdfe91c6291ac43db5cb2f4678e486d5c8423642b679f1f8c3665d9a317e",
+  "createTx": "8dda0172e7e197260506815e83fbbd73d9c78c95ad537a22c9b975e22253c9a4",
   "owner": "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV",
   "agents": {
     "agentA": "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M",
@@ -14,10 +14,10 @@
   "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
   "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
   "oracleAsset": "USDC",
-  "previousVault": "CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR",
-  "deployedAt": "2026-12-13T04:12:18.583Z",
-  "previousVaultNote": "vault v3 (approval/hours/categories); v4 adds freeze/USD caps/multisig/deadman/subscriptions/escrow/budget links",
+  "previousVault": "CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W",
+  "deployedAt": "2026-12-13T04:41:33.363Z",
+  "previousVaultNote": "vault v4 (freeze/USD caps/multisig/deadman/subscriptions/escrow/budget links); v5 adds pay_agent, auto top-up, policy history/rollback, team roles, merchant reputation, refund requests",
   "eurcVault": "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD",
   "eurcVaultNote": "EURC vault still runs v2 wasm (deployment-eurc.json); labeled v2 wherever shown",
-  "proofFile": "deployment-v4.json"
+  "proofFile": "deployment-v5.json"
 }

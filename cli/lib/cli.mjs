@@ -2,9 +2,10 @@
 // Read-only against Stellar testnet. No secret handling at all: the
 // only env vars read are names/URLs (LEASH_DEPLOYMENT_CONFIG,
 // LEASH_STATE_URL, SOROBAN_RPC_URL) — never keys or tokens.
-import { writeFileSync } from "node:fs";
+import { writeFileSync, readFileSync } from "node:fs";
 import {
   LeashClient, loadDeploymentConfig, paymentsToCsv,
+  simulatePolicy, taxReport, taxReportToCsv, assertAddress,
 } from "../../sdk/src/index.js";
 import { listTemplates, loadTemplate } from "../../templates/index.mjs";
 
@@ -14,9 +15,16 @@ Usage:
   leash status [--json]                 Vault balance + every agent's policy
   leash policy <agent-address> [--json] One agent's live policy
   leash spend [--limit N] [--json]      Recent agent payments (newest first)
-  leash templates [name] [--json]       Policy templates (research/trading/content)
+  leash templates [name] [--json]       Policy templates (agent + human allowance)
   leash csv [--limit N] [--out FILE]    Payments history as CSV (stdout default)
   leash v4 [--json]                     Subscriptions, escrows, links, safeguards
+  leash v5 [--json]                     Top-up, team roles, refund requests (v5)
+  leash reputation <merchant> [--min N] Merchant reputation score + warning
+  leash refunds [--json]                Refund requests (v5)
+  leash report [--format csv|json] [--year YYYY] [--out FILE]
+                                        Bookkeeping report over recent payments
+  leash simulate --per-tx X --daily Y --allowlist G…,G… [--agent G…]
+                 [--payments FILE.json] What-if replay (offline, no chain write)
   leash help                            This help
 
 Options:
@@ -35,7 +43,8 @@ stays in your wallet. Payments come from a bounded RPC window
 (~12h); older history lives on the explorer.
 `;
 
-const VALUE_FLAGS = new Set(["--config", "--vault", "--state-url", "--rpc-url", "--limit", "--out"]);
+const VALUE_FLAGS = new Set(["--config", "--vault", "--state-url", "--rpc-url", "--limit", "--out",
+  "--format", "--year", "--min", "--per-tx", "--daily", "--allowlist", "--agent", "--payments"]);
 
 export function parseArgs(argv) {
   const positional = [];
@@ -174,6 +183,88 @@ export async function run(argv, {
           print(`Oracle: ${v4.oracle?.oracle ?? "not set"} (${v4.oracle?.asset ?? "-"})`);
           print(`Multi-sig co-signers: ${v4.multisig?.signers?.length ?? 0}`);
           print(`Dead-man: ${v4.deadman?.backup ? "armed -> " + v4.deadman.backup : "not set"}`);
+        }
+        return 0;
+      }
+
+      case "v5": {
+        const client = clientFactory(flags, env);
+        if (!client.getV5State) throw new Error("v5 reads need the phase-9 SDK client.");
+        const v5 = await client.getV5State();
+        if (flags.json) printJson(v5);
+        else if (v5.available === false)
+          print("No v5 state readable on this vault (pre-v5 vault, or top-up/team/refunds not configured).");
+        else {
+          print(`Top-up: ${v5.topup ? JSON.stringify(v5.topup) : "not configured"}`);
+          print(`Team members: ${Array.isArray(v5.team) ? v5.team.length : "unknown"}`);
+          print(`Refund requests: ${Array.isArray(v5.refunds) ? v5.refunds.length : "unknown"}`);
+        }
+        return 0;
+      }
+      case "reputation": {
+        if (!arg) throw new Error("Usage: leash reputation <merchant-address> [--min N]");
+        assertAddress(arg, "Merchant address");
+        const client = clientFactory(flags, env);
+        if (!client.getMerchantReputation) throw new Error("Reputation reads need the phase-9 SDK client.");
+        const rep = await client.getMerchantReputation(arg,
+          { minScore: flags.min == null ? null : Number(flags.min) });
+        if (flags.json) printJson(rep);
+        else {
+          print(`Merchant ${arg}`);
+          print(`  Reputation: ${rep.score == null ? "unrated" : `${rep.score}/100 (${rep.band})`}`);
+          if (rep.warning) print(`  Warning: ${rep.warning}`);
+        }
+        return rep.belowMin ? 1 : 0;
+      }
+      case "refunds": {
+        const client = clientFactory(flags, env);
+        if (!client.getRefundRequests) throw new Error("Refund reads need the phase-9 SDK client.");
+        const refunds = await client.getRefundRequests();
+        if (flags.json) printJson(refunds);
+        else if (!Array.isArray(refunds))
+          print("No refund requests readable on this vault (pre-v5 vault or none filed).");
+        else if (!refunds.length) print("No refund requests.");
+        else for (const r of refunds) print(JSON.stringify(r));
+        return 0;
+      }
+      case "report": {
+        const format = flags.format ?? "csv";
+        if (!["csv", "json"].includes(format))
+          throw new Error(`--format must be csv or json, got "${format}".`);
+        const payments = await clientFactory(flags, env).getPayments(limit(flags, 100));
+        const report = taxReport(payments,
+          { year: flags.year == null ? null : Number(flags.year) });
+        const text = format === "json" ? JSON.stringify(report, null, 2) + "\n"
+          : taxReportToCsv(report);
+        if (flags.out) {
+          writeFileSync(flags.out, text);
+          print(`Wrote bookkeeping report (${report.paymentCount} payment(s), total ${report.grandTotalUsdc} USDC) to ${flags.out}`);
+          print(report.note);
+        } else stdout(text);
+        return 0;
+      }
+      case "simulate": {
+        if (!flags["per-tx"] || !flags.daily || !flags.allowlist)
+          throw new Error("Usage: leash simulate --per-tx X --daily Y --allowlist G…,G… [--agent G…] [--payments FILE.json]");
+        let payments;
+        if (flags.payments) {
+          payments = JSON.parse(readFileSync(flags.payments, "utf8"));
+          if (!Array.isArray(payments)) throw new Error("--payments file must be a JSON array.");
+        } else {
+          payments = await clientFactory(flags, env).getPayments(limit(flags, 100));
+          payments = [...payments].reverse(); // replay oldest first
+        }
+        if (flags.agent) payments = payments.filter((x) => x.agent === flags.agent);
+        const result = simulatePolicy(
+          { perTxCapUsdc: flags["per-tx"], dailyCapUsdc: flags.daily,
+            allowlist: flags.allowlist.split(",") }, payments);
+        if (flags.json) printJson(result);
+        else {
+          print(`What-if: per-tx ${flags["per-tx"]} / daily ${flags.daily} USDC over ${payments.length} payment(s)`);
+          for (const r of result.results)
+            print(`  ${r.accepted ? "OK  " : "FAIL"} ${r.amountUsdc} USDC -> ${r.merchant}${r.reason ? ` (${r.reason})` : ""}`);
+          print(`Accepted ${result.acceptedCount} (${result.acceptedUsdc} USDC), rejected ${result.rejectedCount} (${result.rejectedUsdc} USDC)`);
+          print(`Not simulated: ${result.notSimulated.join(", ")}. Offline replay only — nothing was sent on-chain.`);
         }
         return 0;
       }

@@ -102,12 +102,74 @@ export declare class LeashClient {
   buildSetUsdCapsTx(input: { owner: string; agent: string; perTxUsd: string; dailyUsd: string }): Promise<BuiltTx>;
   buildCreateSubscriptionTx(input: { owner: string; agent: string; merchant: string; amountUsdc: string; intervalSecs: number; expiryDays?: number }): Promise<BuiltTx>;
   buildEscrowHoldTx(input: { agent: string; merchant: string; amountUsdc: string; releaseAfterSecs?: number; expiryDays?: number }): Promise<BuiltTx>;
+  // vault v5 (phase 9)
+  buildV5Tx(input: { source: string; method: string; args?: unknown[]; summary?: string }): Promise<BuiltTx>;
+  buildPayAgentTx(input: { agent: string; toAgent: string; amountUsdc?: string; amountStroops?: bigint | string }): Promise<BuiltTx>;
+  buildSetTopupConfigTx(input: { owner: string; amountUsdc: string; intervalSecs: number; firstDueSecs?: number; maxTotalUsdc: string }): Promise<BuiltTx>;
+  buildExecuteTopupTx(input: { caller: string }): Promise<BuiltTx>;
+  buildCancelTopupTx(input: { owner: string }): Promise<BuiltTx>;
+  getTopupConfig(): Promise<unknown>;
+  buildTokenApproveTx(input: { owner: string; token: string; spender?: string; amountUsdc: string; expirationLedger: number }): Promise<BuiltTx>;
+  getPolicyVersions(agent: string): Promise<unknown>;
+  buildRollbackPolicyTx(input: { owner: string; caller?: string; agent: string; version: number }): Promise<BuiltTx>;
+  buildSetTeamRoleTx(input: { owner: string; member: string; role: string }): Promise<BuiltTx>;
+  buildRemoveTeamMemberTx(input: { owner: string; member: string }): Promise<BuiltTx>;
+  getTeamMembers(): Promise<unknown>;
+  getTeamRole(member: string): Promise<unknown>;
+  buildSetMerchantReputationTx(input: { owner: string; merchant: string; score: number; flagged?: boolean }): Promise<BuiltTx>;
+  buildClearMerchantReputationTx(input: { owner: string; merchant: string }): Promise<BuiltTx>;
+  buildSetMinReputationTx(input: { owner: string; minScore: number }): Promise<BuiltTx>;
+  getMinReputation(): Promise<unknown>;
+  getMerchantReputation(merchant: string, options?: { minScore?: number }): Promise<ReputationView & { merchant: string; flagged: boolean }>;
+  buildRequestRefundTx(input: { agent: string; caller?: string; merchant: string; amountUsdc: string; refHashHex?: string }): Promise<BuiltTx>;
+  buildApproveRefundTx(input: { caller: string; id: number }): Promise<BuiltTx>;
+  buildRejectRefundTx(input: { caller: string; id: number }): Promise<BuiltTx>;
+  buildCancelRefundTx(input: { caller: string; id: number }): Promise<BuiltTx>;
+  getRefundRequests(): Promise<unknown>;
+  getV5State(): Promise<Record<string, unknown>>;
   submitWithSigner(
     built: BuiltTx,
     sign: (xdr: string) => Promise<string>,
     options?: { pollMs?: number; maxPolls?: number },
   ): Promise<{ hash: string; status: string }>;
 }
+
+
+// ---- phase 9 / vault v5 ----
+export declare const TEAM_ROLES: string[];
+export declare function normalizeTeamRole(role: string): string;
+export declare const HUMAN_ALLOWANCE_PRESETS: Record<string, {
+  id: string; audience: string; name: string; perTxCapUsdc: string;
+  dailyCapUsdc: string; expiryDays: number; nearCapThresholdPct: number;
+  notes: string[];
+}>;
+export interface ReputationView {
+  score: number | null; band: string; belowMin?: boolean; warning: string | null;
+}
+export declare function reputationView(score: number | null, minScore?: number | null): ReputationView;
+export interface SimulateResult {
+  results: { index: number; merchant: string; amountUsdc: string;
+    accepted: boolean; reason: string | null }[];
+  firstRejection: number | null; acceptedCount: number; rejectedCount: number;
+  acceptedUsdc: string; rejectedUsdc: string; notSimulated: string[];
+}
+export declare function simulatePolicy(
+  policy: { perTxCapUsdc: string; dailyCapUsdc: string; allowlist: string[];
+    expirySecs?: number; revoked?: boolean; spentTodayUsdc?: string },
+  payments: { merchant: string; amountUsdc?: string; amountStroops?: string; at?: string | number }[],
+  options?: { nowMs?: number }): SimulateResult;
+export declare function comparePolicies(
+  a: Parameters<typeof simulatePolicy>[0], b: Parameters<typeof simulatePolicy>[0],
+  payments: Parameters<typeof simulatePolicy>[1],
+  options?: { nowMs?: number }): { a: SimulateResult; b: SimulateResult; differingIndexes: number[] };
+export interface TaxReport {
+  year: number | null; rows: Record<string, unknown>[];
+  byAgent: unknown[]; byMerchant: unknown[]; byMonth: unknown[];
+  paymentCount: number; grandTotalStroops: string; grandTotalUsdc: string; note: string;
+}
+export declare function taxReport(payments: Payment[],
+  options?: { year?: number; labels?: Record<string, string> }): TaxReport;
+export declare function taxReportToCsv(report: TaxReport): string;
 
 export declare function clientFromConfig(options?: {
   path?: string; root?: string; client?: LeashClientOptions;

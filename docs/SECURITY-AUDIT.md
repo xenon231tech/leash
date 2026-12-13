@@ -331,3 +331,99 @@ equivalent; keep `mock_all_auths` **off** for the auth tests):
 7. TVL ramp: start with caps/balances sized so a total loss is
    survivable; monitoring + incident runbook live first
    (MAINNET-READINESS.md).
+
+## 8. v5 internal review (13 Dec 2026, phase 9)
+
+Scope: the v5 diff only — `pay_agent`, auto top-up, policy version
+history/rollback, team roles, merchant reputation, refund requests,
+plus the `*_as(caller, ...)` Admin entry points. Internal review by
+the implementing agent, **not** an independent audit. All 55 v4 unit
+tests still pass unchanged; 13 v5 tests added (68 total).
+
+### Findings / deliberate trade-offs
+
+- **Admin is effectively fully trusted (documented, by design).**
+  An Admin cannot call `withdraw`, change multisig/dead-man/roles,
+  or configure top-up/reputation/oracle — but policy-setting power
+  alone can drain the vault (policy an Admin-controlled agent with
+  large caps and an Admin-controlled allowlist, then pay). The
+  restrictions limit direct actions and keep an audit trail; they
+  do not make Admin safe to grant to a semi-trusted operator.
+  Admin actions are also **not** gated by the owner multisig and do
+  not refresh the dead-man heartbeat (deliberate delegation; the
+  owner path still requires owner + all co-signers). Grant Admin
+  only where full operator trust is intended.
+- **Watcher/Viewer have zero on-chain power** (read-only registry).
+  Any alerts-vs-view distinction is off-chain/dashboard only.
+  `get_role(owner)` returns `Admin` (superuser superset) — clients
+  must not read that as "owner is merely an admin".
+- **`pay_agent` funds leave the vault** into the recipient agent's
+  own address. Recipient must be a registered, non-revoked,
+  non-expired agent and on the payer's allowlist; payer caps /
+  category / USD / hours / threshold / freeze / reputation all
+  bind and spend counts on the payer. Above-threshold agent
+  payments have no approval queue (`ApprovalRequired`).
+- **Auto top-up is a standing SAC allowance** from owner to vault.
+  Anyone can trigger execution when due, but funds only ever move
+  owner -> vault, bounded by config amount/interval/`max_total`
+  and by the allowance the owner granted (amount + expiration
+  ledger). Owners must monitor allowance expiry; a lapsed
+  allowance makes `execute_topup` fail atomically (state rolls
+  back). `spent_total` survives reconfigure/cancel, and
+  reconfiguring `max_total` at/below `spent_total` is rejected
+  (fixed during this review: the exhausted branch previously
+  returned an error after writing `enabled=false`, which would
+  have rolled back). `execute_topup` also emits a `deposit` event,
+  so deposit indexers count top-ups as deposits (intended).
+- **Rollback never un-counts spend.** Snapshots restore caps /
+  allowlist / threshold / hours / category caps / expiry / revoked,
+  but `spent_today`, `day_bucket`, and category counters keep
+  current values; freeze and USD-cap config are not snapshotted.
+  History is capped at 16 snapshots/agent (oldest dropped, version
+  numbers monotonic). Rolling back to an expired snapshot yields an
+  expired policy. Admin rollback is policy power (see Admin note).
+- **Reputation is owner-scored only and unscored merchants are
+  allowed**, even with a minimum set — the minimum filters scored
+  merchants, it is not an allowlist. Flagged merchants are blocked
+  on every pay path even with minimum 0, including subscription
+  execution (a flagged merchant's subscription stops executing
+  until unflagged; missed intervals are then skipped) and
+  `pay_agent` recipients. Escrow release is not re-checked (funds
+  committed at hold).
+- **Refund `ref_hash` is unverified** (opaque reference). A refund
+  request can name any amount/merchant, but only the merchant's
+  own auth moves merchant funds, so a bogus request cannot extract
+  anything. Pending refunds have no expiry (bounded: 64 vault-wide,
+  8 per agent; requester/owner can cancel). A refund does not
+  decrement the agent's `spent_today` (no spend-refund-respend cap
+  bypass). Filing a refund as owner requires owner auth only, not
+  multisig co-signers (no funds move at filing).
+- **Role check precedes `require_auth`** in `*_as` paths, so
+  simulations surface `Unauthorized` for Watcher/Viewer/strangers.
+  This leaks nothing private: roles are public via `list_team`.
+  Naming an Admin address without its signature still fails auth
+  on-chain (proven for Admin-withdraw by a real failed tx; the
+  same auth mechanism gates `*_as`).
+- **Auth-negative unit tests remain limited** by `mock_all_auths`
+  (caller-param role checks are unit-tested; signature enforcement
+  is proven on testnet for the Admin-withdraw case, as with v4
+  multisig). §6.2 items (contract fuzz, auth negatives with
+  `mock_auths`) still apply before mainnet.
+
+### Verified good
+
+- Check order in `pay_agent` mirrors `pay` (auth -> amount -> self
+  -> recipient registered/active -> frozen -> common -> reputation
+  -> hours -> threshold -> caps -> USD -> balance -> velocity).
+- CEI ordering: top-up/refund/rollback state is written before the
+  token call; a failed token call rolls the whole tx back.
+- Bounds: team <= 32, policy versions <= 16/agent, pending refunds
+  <= 64 vault / 8 per agent, reputation score <= 100, top-up
+  interval >= 60s. Missed top-up intervals are skipped
+  arithmetically (no unbounded loop); `next_due` saturates.
+- No new upgrade/admin/pause/sweep surface; plain v2/v3/v4 entry
+  points keep exact signatures and owner-only auth.
+- Static checker re-run on v5: **24 pass, 8 warn, 0 fail** (34
+  checks; checker updated to resolve recursive `Self::` helper
+  delegation, which v5's `*_as` refactor requires — earlier 3 FAILs
+  were checker false positives, verified by reading the call chain).

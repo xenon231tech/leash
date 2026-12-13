@@ -301,7 +301,7 @@ async function browserTests() {
                  stored: localStorage.getItem("leash.myVault") };
       })()`);
       check(`${width}px create vault + context switch`,
-        /Create my vault confirmed/.test(created.status) && /My vault/.test(created.banner) &&
+        /Create my vault confirmed/.test(created.status) && /YOUR box/.test(created.banner) &&
         created.minePressed === "true" && /CCB7AXRO/.test(created.stored ?? ""),
         created.banner.slice(0, 70));
 
@@ -324,7 +324,7 @@ async function browserTests() {
       })()`);
       check(`${width}px demo deposit guard non-owner`,
         /shared demo vault/.test(guard.status) && guard.signedDelta === 0 &&
-        /Visitor deposits are blocked/.test(guard.banner),
+        /putting your money in is blocked/.test(guard.banner),
         guard.status.slice(0, 80));
 
       // Menu open screenshot + no horizontal overflow.

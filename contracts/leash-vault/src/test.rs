@@ -1360,3 +1360,297 @@ fn budget_link_one_time() {
     assert_eq!(s.token.balance(&s.merchant), USDC / 4);
     assert_eq!(s.vault.try_redeem_budget_link(&id, &secret), Err(Ok(Error::BudgetLinkRedeemed)));
 }
+
+// ---------- v5 ----------
+fn ref_hash(s: &Setup) -> BytesN<32> {
+    s.env.crypto().sha256(&Bytes::from_array(&s.env, b"order-123")).to_bytes()
+}
+
+/// A may pay merchant + B; B may pay merchant. Vault funded 50.
+fn funded_agent_pair(s: &Setup) {
+    s.vault.deposit(&s.owner, &(50 * USDC));
+    set_policy_for(s, &s.agent, USDC, 2 * USDC, NOW + 3 * DAY_SECS,
+        &[s.merchant.clone(), s.agent_b.clone()]);
+    set_policy_for(s, &s.agent_b, USDC, 2 * USDC, NOW + 3 * DAY_SECS,
+        &[s.merchant.clone()]);
+}
+
+#[test]
+fn pay_agent_happy_and_counted_on_payer() {
+    let s = setup(); funded_agent_pair(&s);
+    s.vault.pay_agent(&s.agent, &s.agent_b, &(USDC / 2));
+    assert_eq!(s.token.balance(&s.agent_b), USDC / 2);
+    assert_eq!(s.vault.balance(), 50 * USDC - USDC / 2);
+    assert_eq!(s.vault.get_policy(&s.agent).unwrap().spent_today, USDC / 2);
+    assert_eq!(s.vault.get_policy(&s.agent_b).unwrap().spent_today, 0);
+    // Daily cap binds agent-to-agent too.
+    s.vault.pay_agent(&s.agent, &s.agent_b, &USDC);
+    assert_eq!(s.vault.try_pay_agent(&s.agent, &s.agent_b, &(USDC / 2 + 1)),
+        Err(Ok(Error::DailyCapExceeded)));
+}
+
+#[test]
+fn pay_agent_rejections() {
+    let s = setup(); funded_agent_pair(&s);
+    // Self, unregistered recipient, zero amount.
+    assert_eq!(s.vault.try_pay_agent(&s.agent, &s.agent, &1),
+        Err(Ok(Error::SelfPayment)));
+    assert_eq!(s.vault.try_pay_agent(&s.agent, &s.stranger, &1),
+        Err(Ok(Error::RecipientNotAgent)));
+    assert_eq!(s.vault.try_pay_agent(&s.agent, &s.agent_b, &0),
+        Err(Ok(Error::InvalidAmount)));
+    // Recipient not on payer allowlist (B cannot pay A: A not allowlisted for B).
+    assert_eq!(s.vault.try_pay_agent(&s.agent_b, &s.agent, &1),
+        Err(Ok(Error::MerchantNotAllowed)));
+    // Per-tx cap.
+    assert_eq!(s.vault.try_pay_agent(&s.agent, &s.agent_b, &(USDC + 1)),
+        Err(Ok(Error::PerTxCapExceeded)));
+    // Revoked recipient blocked.
+    s.vault.revoke(&s.agent_b);
+    assert_eq!(s.vault.try_pay_agent(&s.agent, &s.agent_b, &1),
+        Err(Ok(Error::Revoked)));
+    // Revoked payer blocked (reinstate B first).
+    set_policy_for(&s, &s.agent_b, USDC, 2 * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    s.vault.revoke(&s.agent);
+    assert_eq!(s.vault.try_pay_agent(&s.agent, &s.agent_b, &1),
+        Err(Ok(Error::Revoked)));
+    assert_eq!(s.token.balance(&s.agent_b), 0);
+}
+
+#[test]
+fn pay_agent_threshold_and_reputation_bind() {
+    let s = setup();
+    s.vault.deposit(&s.owner, &(50 * USDC));
+    set_policy_v3_for(&s, &s.agent, 5 * USDC, 10 * USDC, NOW + 3 * DAY_SECS,
+        &[s.agent_b.clone()], USDC, None, Vec::new(&s.env));
+    set_policy_for(&s, &s.agent_b, USDC, 2 * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    assert_eq!(s.vault.try_pay_agent(&s.agent, &s.agent_b, &(USDC + 1)),
+        Err(Ok(Error::ApprovalRequired)));
+    s.vault.set_merchant_reputation(&s.agent_b, &10, &true);
+    assert_eq!(s.vault.try_pay_agent(&s.agent, &s.agent_b, &USDC),
+        Err(Ok(Error::LowReputation)));
+}
+
+#[test]
+fn topup_execute_pulls_allowance_and_skips_missed() {
+    let s = setup(); funded_with_policy(&s); // vault 50, owner 50 left
+    // No config yet.
+    assert_eq!(s.vault.try_execute_topup(), Err(Ok(Error::TopupNotSet)));
+    s.vault.set_topup(&(5 * USDC), &3600, &NOW, &0);
+    // Owner grants SAC allowance to the vault (required in prod).
+    let exp = s.env.ledger().sequence() + 100_000;
+    s.token.approve(&s.owner, &s.vault.address, &(20 * USDC), &exp);
+    // Execute 3 intervals late: one pull, schedule skips past now.
+    s.env.ledger().with_mut(|li| li.timestamp = NOW + 3 * 3600 + 10);
+    assert_eq!(s.vault.execute_topup(), 5 * USDC);
+    assert_eq!(s.vault.balance(), 55 * USDC);
+    let cfg = s.vault.get_topup().unwrap();
+    assert_eq!(cfg.spent_total, 5 * USDC);
+    assert_eq!(cfg.next_due, NOW + 4 * 3600);
+    assert_eq!(s.vault.try_execute_topup(), Err(Ok(Error::TopupNotDue)));
+    // Cancel disables; spent_total preserved across reconfigure.
+    s.vault.cancel_topup();
+    s.env.ledger().with_mut(|li| li.timestamp = NOW + 5 * 3600);
+    assert_eq!(s.vault.try_execute_topup(), Err(Ok(Error::TopupDisabled)));
+    s.vault.set_topup(&(5 * USDC), &3600, &(NOW + 5 * 3600), &0);
+    assert_eq!(s.vault.get_topup().unwrap().spent_total, 5 * USDC);
+}
+
+#[test]
+fn topup_max_total_partial_final_pull() {
+    let s = setup(); funded_with_policy(&s);
+    s.vault.set_topup(&(5 * USDC), &60, &NOW, &(12 * USDC));
+    let exp = s.env.ledger().sequence() + 100_000;
+    s.token.approve(&s.owner, &s.vault.address, &(20 * USDC), &exp);
+    assert_eq!(s.vault.execute_topup(), 5 * USDC);
+    s.env.ledger().with_mut(|li| li.timestamp = NOW + 60);
+    assert_eq!(s.vault.execute_topup(), 5 * USDC);
+    s.env.ledger().with_mut(|li| li.timestamp = NOW + 120);
+    // Final pull is partial (2) to land exactly on max_total, then off.
+    assert_eq!(s.vault.execute_topup(), 2 * USDC);
+    let cfg = s.vault.get_topup().unwrap();
+    assert_eq!(cfg.spent_total, 12 * USDC);
+    assert!(!cfg.enabled);
+    assert_eq!(s.vault.balance(), 62 * USDC);
+    s.env.ledger().with_mut(|li| li.timestamp = NOW + 180);
+    assert_eq!(s.vault.try_execute_topup(), Err(Ok(Error::TopupDisabled)));
+    // Invalid configs.
+    assert_eq!(s.vault.try_set_topup(&0, &60, &NOW, &0), Err(Ok(Error::InvalidConfig)));
+    assert_eq!(s.vault.try_set_topup(&USDC, &59, &NOW, &0), Err(Ok(Error::InvalidConfig)));
+    assert_eq!(s.vault.try_set_topup(&(5 * USDC), &60, &NOW, &USDC), Err(Ok(Error::InvalidConfig)));
+}
+
+#[test]
+fn policy_history_and_rollback_preserves_counters() {
+    let s = setup(); funded_with_policy(&s); // 1/tx 2/day
+    assert_eq!(s.vault.get_policy_versions(&s.agent).len(), 0);
+    s.vault.pay(&s.agent, &s.merchant, &USDC); // spent 1
+    // Replace: snapshot v1 = original policy.
+    set_policy_for(&s, &s.agent, USDC / 2, USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    let versions = s.vault.get_policy_versions(&s.agent);
+    assert_eq!(versions.len(), 1);
+    assert_eq!(versions.get(0).unwrap().version, 1);
+    assert_eq!(versions.get(0).unwrap().policy.per_tx_cap, USDC);
+    // Spend under new policy, then roll back to v1.
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 2)); // spent_today 0.5 (reset by set)
+    s.vault.rollback_policy(&s.owner, &s.agent, &1);
+    let p = s.vault.get_policy(&s.agent).unwrap();
+    assert_eq!(p.per_tx_cap, USDC);          // restored
+    assert_eq!(p.daily_cap, 2 * USDC);       // restored
+    assert_eq!(p.spent_today, USDC / 2);     // NOT restored/reset
+    // Pre-rollback policy was snapshotted as v2; rollback is undoable.
+    assert_eq!(s.vault.get_policy_versions(&s.agent).len(), 2);
+    s.vault.rollback_policy(&s.owner, &s.agent, &2);
+    assert_eq!(s.vault.get_policy(&s.agent).unwrap().per_tx_cap, USDC / 2);
+    // Unknown version / unknown agent.
+    assert_eq!(s.vault.try_rollback_policy(&s.owner, &s.agent, &99),
+        Err(Ok(Error::PolicyVersionNotFound)));
+    assert_eq!(s.vault.try_rollback_policy(&s.stranger, &s.agent, &1),
+        Err(Ok(Error::Unauthorized)));
+}
+
+#[test]
+fn policy_history_capped_at_16() {
+    let s = setup(); funded_with_policy(&s);
+    for i in 0..20 {
+        set_policy_for(&s, &s.agent, USDC, (2 + i) * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    }
+    let versions = s.vault.get_policy_versions(&s.agent);
+    assert_eq!(versions.len(), MAX_POLICY_VERSIONS);
+    // Oldest dropped; numbers monotonic (20 snapshots, keep 5..=20).
+    assert_eq!(versions.get(0).unwrap().version, 5);
+    assert_eq!(versions.get(15).unwrap().version, 20);
+}
+
+#[test]
+fn team_roles_admin_delegation() {
+    let s = setup(); funded_with_threshold(&s);
+    let admin = Address::generate(&s.env);
+    let watcher = Address::generate(&s.env);
+    s.vault.set_role(&admin, &Role::Admin);
+    s.vault.set_role(&watcher, &Role::Watcher);
+    s.vault.set_role(&s.stranger, &Role::Viewer);
+    assert_eq!(s.vault.get_role(&admin), Role::Admin);
+    assert_eq!(s.vault.get_role(&s.owner), Role::Admin); // superuser reads Admin
+    assert_eq!(s.vault.get_role(&s.merchant), Role::None);
+    assert_eq!(s.vault.list_team().len(), 3);
+    // Owner cannot be roled.
+    assert_eq!(s.vault.try_set_role(&s.owner, &Role::Viewer), Err(Ok(Error::InvalidConfig)));
+    // Admin: set policy, approve, revoke, unfreeze.
+    let allowlist = Vec::from_array(&s.env, [s.merchant.clone()]);
+    s.vault.set_policy_as(&admin, &s.agent_b, &USDC, &(2 * USDC), &(NOW + DAY_SECS), &allowlist);
+    let id = s.vault.request_payment(&s.agent, &s.merchant, &(2 * USDC), &3600);
+    s.vault.approve_payment_as(&admin, &id);
+    assert_eq!(s.token.balance(&s.merchant), 2 * USDC);
+    s.vault.revoke_as(&admin, &s.agent_b);
+    assert!(s.vault.get_policy(&s.agent_b).unwrap().revoked);
+    s.vault.unfreeze_as(&admin, &s.agent);
+    // Watcher/Viewer/stranger: no on-chain power.
+    for caller in [&watcher, &s.stranger, &s.merchant] {
+        assert_eq!(s.vault.try_revoke_as(caller, &s.agent), Err(Ok(Error::Unauthorized)));
+        assert_eq!(s.vault.try_set_policy_as(caller, &s.agent, &USDC, &(2 * USDC), &(NOW + DAY_SECS), &allowlist),
+            Err(Ok(Error::Unauthorized)));
+        assert_eq!(s.vault.try_approve_payment_as(caller, &id), Err(Ok(Error::Unauthorized)));
+    }
+    // Removing a role drops it from the registry and its powers.
+    s.vault.set_role(&admin, &Role::None);
+    assert_eq!(s.vault.get_role(&admin), Role::None);
+    assert_eq!(s.vault.list_team().len(), 2);
+    assert_eq!(s.vault.try_revoke_as(&admin, &s.agent), Err(Ok(Error::Unauthorized)));
+}
+
+#[test]
+fn admin_rollback_and_reject() {
+    let s = setup(); funded_with_threshold(&s);
+    let admin = Address::generate(&s.env);
+    s.vault.set_role(&admin, &Role::Admin);
+    set_policy_for(&s, &s.agent, USDC, 2 * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    s.vault.rollback_policy(&admin, &s.agent, &1);
+    assert_eq!(s.vault.get_policy(&s.agent).unwrap().per_tx_cap, 5 * USDC);
+    let id = s.vault.request_payment(&s.agent, &s.merchant, &(2 * USDC), &3600);
+    s.vault.reject_payment_as(&admin, &id);
+    assert_eq!(s.vault.get_pending(&id).unwrap().status, PendingStatus::Rejected);
+}
+
+#[test]
+fn merchant_reputation_gates_pay_paths() {
+    let s = setup(); funded_with_policy(&s);
+    // Unscored merchant allowed even with a minimum set.
+    s.vault.set_min_reputation(&80);
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 10));
+    // Scored below minimum blocked; at minimum allowed.
+    s.vault.set_merchant_reputation(&s.merchant, &50, &false);
+    assert_eq!(s.vault.try_pay(&s.agent, &s.merchant, &1), Err(Ok(Error::LowReputation)));
+    s.vault.set_merchant_reputation(&s.merchant, &80, &false);
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 10));
+    // Flagged blocked even with minimum off.
+    s.vault.set_min_reputation(&0);
+    s.vault.set_merchant_reputation(&s.merchant, &100, &true);
+    assert_eq!(s.vault.try_pay(&s.agent, &s.merchant, &1), Err(Ok(Error::LowReputation)));
+    // Clearing returns to unscored = allowed.
+    s.vault.clear_merchant_reputation(&s.merchant);
+    assert_eq!(s.vault.get_merchant_reputation(&s.merchant), None);
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 10));
+    // Score bounds.
+    assert_eq!(s.vault.try_set_merchant_reputation(&s.merchant, &101, &false),
+        Err(Ok(Error::InvalidConfig)));
+    assert_eq!(s.vault.try_set_min_reputation(&101), Err(Ok(Error::InvalidConfig)));
+    assert_eq!(s.token.balance(&s.merchant), USDC * 3 / 10);
+}
+
+#[test]
+fn refund_approve_reject_cancel() {
+    let s = setup(); funded_with_policy(&s);
+    s.vault.pay(&s.agent, &s.merchant, &USDC);
+    let vault_before = s.vault.balance();
+    // Agent files; stranger cannot file for the agent.
+    assert_eq!(s.vault.try_request_refund(&s.stranger, &s.agent, &s.merchant, &USDC, &ref_hash(&s)),
+        Err(Ok(Error::Unauthorized)));
+    let id = s.vault.request_refund(&s.agent, &s.agent, &s.merchant, &USDC, &ref_hash(&s));
+    assert_eq!(s.vault.get_pending_refunds().len(), 1);
+    // Merchant approves: funds return to vault pool, counter untouched.
+    s.vault.approve_refund(&id);
+    assert_eq!(s.vault.balance(), vault_before + USDC);
+    assert_eq!(s.token.balance(&s.merchant), 0);
+    assert_eq!(s.vault.get_policy(&s.agent).unwrap().spent_today, USDC);
+    assert_eq!(s.vault.get_refund(&id).unwrap().status, RefundStatus::Approved);
+    assert_eq!(s.vault.get_pending_refunds().len(), 0);
+    // No double-approve / reject-after-approve.
+    assert_eq!(s.vault.try_approve_refund(&id), Err(Ok(Error::RefundNotPending)));
+    assert_eq!(s.vault.try_reject_refund(&id), Err(Ok(Error::RefundNotPending)));
+    // Reject path.
+    let id2 = s.vault.request_refund(&s.owner, &s.agent, &s.merchant, &(USDC / 2), &ref_hash(&s));
+    s.vault.reject_refund(&id2);
+    assert_eq!(s.vault.get_refund(&id2).unwrap().status, RefundStatus::Rejected);
+    // Cancel: only requester/owner.
+    let id3 = s.vault.request_refund(&s.agent, &s.agent, &s.merchant, &(USDC / 2), &ref_hash(&s));
+    assert_eq!(s.vault.try_cancel_refund(&s.stranger, &id3), Err(Ok(Error::Unauthorized)));
+    s.vault.cancel_refund(&s.owner, &id3);
+    assert_eq!(s.vault.get_refund(&id3).unwrap().status, RefundStatus::Cancelled);
+    // Unknown id / bad amount / unknown agent.
+    assert_eq!(s.vault.try_approve_refund(&99), Err(Ok(Error::RefundNotFound)));
+    assert_eq!(s.vault.try_request_refund(&s.agent, &s.agent, &s.merchant, &0, &ref_hash(&s)),
+        Err(Ok(Error::InvalidAmount)));
+    assert_eq!(s.vault.try_request_refund(&s.stranger, &s.stranger, &s.merchant, &USDC, &ref_hash(&s)),
+        Err(Ok(Error::NoPolicy)));
+}
+
+#[test]
+fn v5_version_getter() {
+    let s = setup();
+    assert_eq!(s.vault.version(), 5);
+}
+
+#[test]
+fn topup_reconfigure_below_spent_rejected() {
+    let s = setup(); funded_with_policy(&s);
+    s.vault.set_topup(&(5 * USDC), &60, &NOW, &(12 * USDC));
+    let exp = s.env.ledger().sequence() + 100_000;
+    s.token.approve(&s.owner, &s.vault.address, &(20 * USDC), &exp);
+    s.vault.execute_topup(); // spent_total 5
+    // max_total at/below already-spent total is a config error.
+    assert_eq!(s.vault.try_set_topup(&USDC, &60, &NOW, &(5 * USDC)),
+        Err(Ok(Error::InvalidConfig)));
+    assert_eq!(s.vault.try_set_topup(&USDC, &60, &NOW, &(4 * USDC)),
+        Err(Ok(Error::InvalidConfig)));
+}

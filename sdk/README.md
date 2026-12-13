@@ -60,7 +60,20 @@ const { hash, status } = await client.submitWithSigner(built, async (xdr) => {
 ```
 
 Builders: `buildPayTx` (agent), `buildSetPolicyTx`, `buildRevokeTx`,
-`buildDepositTx`, `buildWithdrawTx` (owner). Inputs are validated
+`buildDepositTx`, `buildWithdrawTx` (owner). Vault v5 (phase 9):
+`buildPayAgentTx`, `buildSetTopupConfigTx` + `buildTokenApproveTx`
+(owner allowance) + `buildExecuteTopupTx`, `buildRollbackPolicyTx`,
+`buildSetTeamRoleTx`, `buildSetMerchantReputationTx` /
+`buildSetMinReputationTx`, `buildRequestRefundTx` /
+approve/reject/cancel; readers `getV5State()`, `getTopupConfig()`,
+`getPolicyVersions(agent)`, `getTeamMembers()`,
+`getMerchantReputation(merchant)`, `getRefundRequests()` (all
+degrade to `null` on a pre-v5 vault). Offline helpers:
+`simulatePolicy()` / `comparePolicies()` (what-if replay, labeled
+limits), `taxReport()` / `taxReportToCsv()` (bookkeeping export,
+not tax advice), `HUMAN_ALLOWANCE_PRESETS` (kids/employees),
+`reputationView()`. No yield/APY is promised anywhere — see
+`docs/BLEND-YIELD.md` in the repo. Inputs are validated
 before any signing prompt (amounts, caps ordering, addresses,
 non-empty allowlist). Simulation rejections throw with
 `err.contractError = { code, name }` (e.g. `PerTxCapExceeded`) and

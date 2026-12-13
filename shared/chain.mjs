@@ -9,7 +9,7 @@ export const USDC_DECIMALS = 7;
 // Demo vault v4 (deployment.json / deployment-v4.json): v3 rules +
 // auto-freeze, USD oracle caps, multisig, dead-man, subscriptions,
 // escrow, budget links.
-export const DEMO_VAULT = "CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W";
+export const DEMO_VAULT = "CAJCXQB7T7GEUB7FHG36JEVVQJAJJSVD3U7OMFL6QQJ4MTT2TA5WLGII";
 export const VAULT_WASM_HASH =
   "d54e7b0817f646006e5e2945bb8356aedf5786baed48ffb2dffb3d9bfddad10f";
 // Second-asset vault: same contract family, still v2 wasm — label it.

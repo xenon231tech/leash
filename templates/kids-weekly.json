@@ -1,0 +1,19 @@
+{
+  "id": "kids-weekly",
+  "name": "Kids weekly allowance",
+  "audience": "human",
+  "description": "A parent-funded allowance for a child: small daily ceiling, only parent-approved merchants, renewed monthly. The daily cap is the hard limit even if the vault holds more.",
+  "useCase": "Weekly pocket money for approved shops/apps. Top up the vault weekly (owner action, or scheduled top-up on vault v5); the cap, not the balance, is the allowance.",
+  "perTxCapUsdc": "3.00",
+  "dailyCapUsdc": "3.00",
+  "expiryDays": 30,
+  "allowlistMode": "required",
+  "nearCapThresholdPct": 80,
+  "risk": "low",
+  "notes": [
+    "Worst case if the child's key/device is compromised: at most the daily cap per UTC day, only to allowlisted merchants, until expiry or revoke.",
+    "Allowlist only merchants you approve — payments to anyone else are rejected on-chain. Review the list together monthly.",
+    "This is a spending limit, not a bank account: no interest/yield is promised on idle funds (see docs/BLEND-YIELD.md).",
+    "Amounts are testnet-sized examples; set caps you can afford before any mainnet use."
+  ]
+}

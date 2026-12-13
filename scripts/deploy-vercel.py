@@ -28,7 +28,7 @@ from dynamic_credentials import add_surrogate_to_request, read_json_response
 BASE = "https://api.vercel.com"
 TEAM_ID = "team_tyAYJqnkNlm1Wn8MES9wYfHU"
 SITE_DIR = "/home/hatch/workspace/stellar-allowance/dashboard"
-FILES = ["index.html", "api/state.js", "api/bazaar.js", "package.json", "owner-core.js", "vendor/stellar-sdk.min.js", "manifest.webmanifest", "sw.js", "icon.svg"]
+FILES = ["index.html", "api/state.js", "api/policy.js", "api/payments.js", "api/reputation.js", "api/docs.js", "api/bazaar.js", "api/_leash.js", "package.json", "owner-core.js", "phase9-core.js", "vendor/stellar-sdk.min.js", "manifest.webmanifest", "sw.js", "icon.svg"]
 PROJECT_NAME = "leash"
 
 

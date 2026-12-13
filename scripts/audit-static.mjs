@@ -29,15 +29,18 @@ function rawFnBody(name) {
   return null;
 }
 
-// Body plus one level of Self::helper(...) delegation, so refactors
-// that move auth/CEI logic into internal helpers don't false-FAIL.
-function fnBody(name) {
+// Body plus recursive Self::helper(...) delegation (visited-set,
+// depth-capped), so refactors that move auth/CEI logic into internal
+// helpers (v5: set_policy -> set_policy_internal ->
+// require_owner_or_admin -> require_owner_auth) don't false-FAIL.
+function fnBody(name, seen = new Set(), depth = 0) {
+  if (seen.has(name) || depth > 4) return "";
+  seen.add(name);
   const body = rawFnBody(name);
   if (!body) return null;
   let expanded = body;
   for (const helper of body.matchAll(/Self::(\w+)\s*\(/g)) {
-    const hb = rawFnBody(helper[1]);
-    if (hb) expanded += "\n" + hb;
+    expanded += "\n" + (fnBody(helper[1], seen, depth + 1) ?? "");
   }
   return expanded;
 }
@@ -91,7 +94,7 @@ const transferAt = payRaw.indexOf("token::Client");
 let cei = spentAt >= 0 && (transferAt < 0 || transferAt > spentAt);
 if (!cei) {
   for (const helper of payRaw.matchAll(/Self::(\w+)\s*\(/g)) {
-    const hb = rawFnBody(helper[1]) ?? "";
+    const hb = fnBody(helper[1]) ?? "";
     if (/spent_today \+=/.test(hb) && (transferAt < 0 || helper.index < transferAt)) cei = true;
     if (hb.includes("token::Client") && spentAt >= 0 && helper.index > spentAt) cei = true;
   }

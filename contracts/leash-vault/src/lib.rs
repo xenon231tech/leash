@@ -44,6 +44,75 @@
 //!
 //! Amounts are in the token's smallest unit (USDC/EURC: 7 decimals,
 //! so 1.0 = 10_000_000).
+//!
+//! v5 adds (all v2/v3/v4 entry points keep their exact signatures):
+//! * **Agent-to-agent payments** — `pay_agent(agent, to_agent, amount)`:
+//!   the recipient must be a registered agent (has a policy, not
+//!   revoked/expired) in this same vault and != payer. The payer's
+//!   full policy applies exactly as in `pay()`: the allowlist is
+//!   checked against `to_agent`, and per-tx/daily/category/USD caps,
+//!   office hours, approval threshold, freeze/velocity, merchant
+//!   reputation (scored against `to_agent`), and vault balance all
+//!   bind; spend is counted against the payer. Funds land in the
+//!   recipient agent's own address (they leave the vault).
+//! * **Scheduled auto top-up** — owner configures amount/interval/
+//!   first-due/optional lifetime `max_total`; anyone may
+//!   `execute_topup()` when due, pulling `transfer_from(owner -> vault)`
+//!   against a SAC allowance the owner must first grant the vault on
+//!   the token contract (`approve(vault, amount, expiration_ledger)`);
+//!   without a live allowance (or owner balance) execution fails and
+//!   nothing changes. Missed intervals are skipped (one pull per
+//!   execution, schedule jumps past `now`). The final pull may be
+//!   partial to land exactly on `max_total`, then top-up disables.
+//!   `spent_total` survives reconfiguration/cancel (owner is
+//!   superuser and can always deposit manually regardless).
+//! * **Policy version history + rollback** — replacing a policy via
+//!   `set_policy`/`set_policy_v3` (or rolling back) snapshots the
+//!   prior policy (max 16 kept per agent, oldest dropped, version
+//!   numbers monotonic). `rollback_policy(caller, agent, version)`
+//!   (owner or Admin) restores caps/allowlist/threshold/hours/
+//!   category caps/expiry/revoked from the snapshot but deliberately
+//!   does NOT restore `spent_today`/`day_bucket` or category-spend
+//!   counters (today's spend stays counted), and does not touch
+//!   freeze/USD-cap config (separate storage). A snapshot whose
+//!   expiry has passed restores as an expired policy.
+//! * **Team roles** — owner-only `set_role(addr, Admin|Watcher|
+//!   Viewer|None)`. Least privilege: an Admin may set/replace
+//!   policies, revoke, approve/reject pending payments, unfreeze,
+//!   and roll back policies, via the `*_as(caller, ...)` entry points
+//!   (the plain v2/v3/v4 entry points remain owner-only). An Admin
+//!   may NOT withdraw, change multisig/dead-man/roles, configure
+//!   top-up/reputation/oracle/subscriptions/budget links, or set
+//!   freeze/USD config. Watcher/Viewer are a read-only registry
+//!   (alerts vs view is an off-chain/dashboard distinction; neither
+//!   has any on-chain power). Owner remains superuser; the owner
+//!   path still requires owner + ALL multisig co-signers where
+//!   configured, while an Admin acting alone is NOT gated by the
+//!   multisig (deliberate delegation — grant Admin only to trusted
+//!   operators) and does not refresh the dead-man heartbeat. NOTE:
+//!   policy-setting power is effectively vault-draining power (an
+//!   Admin can policy an agent they control with large caps), so
+//!   Admin is a fully trusted operator role; the withdraw/multisig/
+//!   dead-man/role restrictions limit direct actions and preserve
+//!   an audit trail, they do not make Admin safe to grant lightly.
+//! * **Merchant reputation** — owner scores merchants 0-100 and/or
+//!   flags them; owner sets a vault-wide minimum (0 = off). Every
+//!   pay path (pay, pay_agent, request/approve, subscription
+//!   execute, escrow hold, budget-link redeem) reverts
+//!   `LowReputation` when the merchant is flagged (always, even with
+//!   minimum 0) or scored below the minimum. UNSCORED merchants are
+//!   allowed even when a minimum is set: the minimum filters scored
+//!   merchants only. Escrow release is not re-checked (funds were
+//!   committed at hold time).
+//! * **Refund requests** — agent or owner files
+//!   `request_refund(caller, agent, merchant, amount, ref_hash)`
+//!   (`ref_hash` is an opaque reference, e.g. hash of the original
+//!   payment; not verified on-chain). Only the merchant can
+//!   `approve_refund(id)` (their auth moves merchant -> vault; no
+//!   standing allowance needed) or `reject_refund(id)`; requester or
+//!   owner can `cancel_refund(caller, id)`. No double-approve.
+//!   A refund returns funds to the vault pool but does NOT decrement
+//!   the agent's `spent_today` (no spend-refund-respend cap bypass).
 
 #![no_std]
 
@@ -240,6 +309,45 @@ pub struct BudgetLinkCreated { #[topic] pub agent: Address, #[topic] pub merchan
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BudgetLinkRedeemed { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128 }
 
+/// v5: agent paid another registered agent (a standard `pay` event is
+/// emitted in the same call). Topics ("agent_pay", agent, to_agent).
+#[contractevent(topics = ["agent_pay"], data_format = "single-value")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AgentPay { #[topic] pub agent: Address, #[topic] pub to_agent: Address, pub amount: i128 }
+#[contractevent(topics = ["topup_set"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TopupSet { pub amount: i128, pub interval_secs: u64, pub next_due: u64, pub max_total: i128 }
+#[contractevent(topics = ["topup"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TopupExecuted { pub amount: i128, pub spent_total: i128, pub next_due: u64 }
+#[contractevent(topics = ["topup_cancel"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TopupCancelled {}
+#[contractevent(topics = ["rollback"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PolicyRollback { #[topic] pub agent: Address, pub version: u64 }
+#[contractevent(topics = ["role"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RoleSet { #[topic] pub addr: Address, pub role: Role }
+#[contractevent(topics = ["reputation"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReputationSet { #[topic] pub merchant: Address, pub score: u32, pub flagged: bool }
+#[contractevent(topics = ["min_rep"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MinReputationSet { pub score: u32 }
+#[contractevent(topics = ["refund_req"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RefundRequested { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128 }
+#[contractevent(topics = ["refund_ok"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RefundApproved { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128 }
+#[contractevent(topics = ["refund_rej"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RefundRejected { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128 }
+#[contractevent(topics = ["refund_cancel"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RefundCancelled { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128 }
+
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -288,6 +396,23 @@ pub enum Error {
     EscrowNotHeld = 34, EscrowNotReleasable = 35, BudgetLinkNotFound = 36,
     BudgetLinkRedeemed = 37, BudgetLinkExpired = 38, InvalidCode = 39,
     InvalidConfig = 40,
+    /// Caller is neither the owner nor an Admin (v5 `*_as` paths),
+    /// or not an allowed refund requester/canceller.
+    Unauthorized = 41,
+    /// `pay_agent` recipient has no policy in this vault.
+    RecipientNotAgent = 42,
+    /// `pay_agent` payer and recipient are the same agent.
+    SelfPayment = 43,
+    TopupNotSet = 44,
+    TopupDisabled = 45,
+    TopupNotDue = 46,
+    /// Lifetime `max_total` already reached.
+    TopupExhausted = 47,
+    PolicyVersionNotFound = 48,
+    RefundNotFound = 49,
+    RefundNotPending = 50,
+    /// Merchant flagged, or scored below the vault minimum.
+    LowReputation = 51,
 }
 
 /// One per-category daily budget inside an agent policy.
@@ -395,6 +520,28 @@ pub struct Escrow { pub id: u64, pub agent: Address, pub merchant: Address, pub 
 #[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BudgetLink { pub id: u64, pub agent: Address, pub merchant: Address, pub amount: i128, pub expiry: u64, pub code_hash: BytesN<32>, pub redeemed: bool }
 
+/// v5 scheduled auto top-up configuration (owner -> vault).
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TopupConfig { pub amount: i128, pub interval_secs: u64, pub next_due: u64, pub enabled: bool, pub max_total: i128, pub spent_total: i128 }
+/// v5 snapshot of a prior policy. `version` is per-agent, monotonic
+/// from 1; at most 16 snapshots are retained (oldest dropped).
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PolicyVersion { pub version: u64, pub saved_at: u64, pub policy: Policy }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PolicyHistory { pub next_version: u64, pub versions: Vec<PolicyVersion> }
+/// v5 team role. Watcher/Viewer are read-only (no on-chain power).
+#[contracttype] #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Role { None, Viewer, Watcher, Admin }
+/// v5 owner-set merchant reputation (score 0-100).
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MerchantReputation { pub score: u32, pub flagged: bool }
+#[contracttype] #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RefundStatus { Pending, Approved, Rejected, Cancelled }
+/// v5 refund request. `ref_hash` is an opaque caller-supplied
+/// reference (e.g. hash of the original payment), not verified.
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RefundRequest { pub id: u64, pub agent: Address, pub merchant: Address, pub amount: i128, pub ref_hash: BytesN<32>, pub requester: Address, pub created_at: u64, pub status: RefundStatus }
+
 #[contracttype]
 #[derive(Clone)]
 enum DataKey {
@@ -419,6 +566,9 @@ enum DataKey {
     NextSubId, SubIds, Subscription(u64),
     NextEscrowId, EscrowIds, Escrow(u64),
     NextLinkId, LinkIds, BudgetLink(u64),
+    Topup, PolicyHistory(Address), Team, Role(Address),
+    Reputation(Address), MinReputation,
+    NextRefundId, RefundIds, Refund(u64),
 }
 
 const DAY_SECS: u64 = 86_400;
@@ -436,6 +586,10 @@ const MIN_PENDING_TTL_SECS: u64 = 60;
 const MAX_PENDING_TTL_SECS: u64 = 7 * DAY_SECS;
 /// Storage TTL maintenance (~5s ledgers): bump when below ~5.8 days
 /// of life, extend to ~29 days, on every state-changing call.
+const MAX_POLICY_VERSIONS: u32 = 16;
+const MAX_TEAM: u32 = 32;
+const MAX_PENDING_REFUNDS: u32 = 64;
+const MAX_PENDING_REFUNDS_PER_AGENT: u32 = 8;
 const TTL_THRESHOLD: u32 = 100_000;
 const TTL_EXTEND_TO: u32 = 500_000;
 
@@ -520,18 +674,25 @@ impl LeashVault {
         allowlist: Vec<Address>,
     ) -> Result<(), Error> {
         Self::set_policy_internal(
-            &env,
-            agent,
-            per_tx_cap,
-            daily_cap,
-            expiry,
-            allowlist,
-            0,
-            false,
-            0,
-            0,
-            Vec::new(&env),
-            false,
+            &env, None, agent, per_tx_cap, daily_cap, expiry, allowlist,
+            0, false, 0, 0, Vec::new(&env), false,
+        )
+    }
+
+    /// v5: `set_policy` by the owner or an Admin (`caller` must
+    /// authorize; Watcher/Viewer/strangers get `Unauthorized`).
+    pub fn set_policy_as(
+        env: Env,
+        caller: Address,
+        agent: Address,
+        per_tx_cap: i128,
+        daily_cap: i128,
+        expiry: u64,
+        allowlist: Vec<Address>,
+    ) -> Result<(), Error> {
+        Self::set_policy_internal(
+            &env, Some(caller), agent, per_tx_cap, daily_cap, expiry, allowlist,
+            0, false, 0, 0, Vec::new(&env), false,
         )
     }
 
@@ -569,18 +730,32 @@ impl LeashVault {
         category_caps: Vec<CategoryCap>,
     ) -> Result<(), Error> {
         Self::set_policy_internal(
-            &env,
-            agent,
-            per_tx_cap,
-            daily_cap,
-            expiry,
-            allowlist,
-            approval_threshold,
-            hours_enabled,
-            start_hour,
-            end_hour,
-            category_caps,
-            true,
+            &env, None, agent, per_tx_cap, daily_cap, expiry, allowlist,
+            approval_threshold, hours_enabled, start_hour, end_hour,
+            category_caps, true,
+        )
+    }
+
+    /// v5: `set_policy_v3` by the owner or an Admin.
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_policy_v3_as(
+        env: Env,
+        caller: Address,
+        agent: Address,
+        per_tx_cap: i128,
+        daily_cap: i128,
+        expiry: u64,
+        allowlist: Vec<Address>,
+        approval_threshold: i128,
+        hours_enabled: bool,
+        start_hour: u32,
+        end_hour: u32,
+        category_caps: Vec<CategoryCap>,
+    ) -> Result<(), Error> {
+        Self::set_policy_internal(
+            &env, Some(caller), agent, per_tx_cap, daily_cap, expiry, allowlist,
+            approval_threshold, hours_enabled, start_hour, end_hour,
+            category_caps, true,
         )
     }
 
@@ -620,8 +795,17 @@ impl LeashVault {
     /// normally. The agent's pending requests stay pending but can no
     /// longer be approved unless the agent is reinstated first.
     pub fn revoke(env: Env, agent: Address) -> Result<(), Error> {
-        Self::require_owner_auth(&env);
-        Self::bump_instance(&env);
+        Self::revoke_internal(&env, None, agent)
+    }
+
+    /// v5: `revoke` by the owner or an Admin.
+    pub fn revoke_as(env: Env, caller: Address, agent: Address) -> Result<(), Error> {
+        Self::revoke_internal(&env, Some(caller), agent)
+    }
+
+    fn revoke_internal(env: &Env, caller: Option<Address>, agent: Address) -> Result<(), Error> {
+        Self::require_owner_or_admin(env, caller)?;
+        Self::bump_instance(env);
         let key = DataKey::Policy(agent.clone());
         let mut policy: Policy = env
             .storage()
@@ -633,7 +817,7 @@ impl LeashVault {
         env.storage()
             .persistent()
             .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
-        Revoke { agent }.publish(&env);
+        Revoke { agent }.publish(env);
         Ok(())
     }
 
@@ -690,6 +874,7 @@ impl LeashVault {
         let now = env.ledger().timestamp();
         Self::check_frozen(&env, &agent, now)?;
         Self::check_common(&policy, &merchant, amount, now)?;
+        Self::check_reputation(&env, &merchant)?;
         Self::check_office_hours(&policy, now)?;
         if policy.approval_threshold > 0 && amount > policy.approval_threshold {
             return Err(Error::ApprovalRequired);
@@ -734,6 +919,7 @@ impl LeashVault {
         let policy = Self::load_policy(&env, &agent)?;
         let now = env.ledger().timestamp();
         Self::check_common(&policy, &merchant, amount, now)?;
+        Self::check_reputation(&env, &merchant)?;
         if policy.approval_threshold == 0 || amount <= policy.approval_threshold {
             return Err(Error::ApprovalNotRequired);
         }
@@ -799,30 +985,40 @@ impl LeashVault {
     /// If any check fails the request stays pending, so the owner can
     /// fix the policy/top up and retry, or reject it.
     pub fn approve_payment(env: Env, id: u64) -> Result<(), Error> {
-        Self::require_owner_auth(&env);
-        let mut pending = Self::load_pending(&env, id)?;
+        Self::approve_internal(&env, None, id)
+    }
+
+    /// v5: `approve_payment` by the owner or an Admin.
+    pub fn approve_payment_as(env: Env, caller: Address, id: u64) -> Result<(), Error> {
+        Self::approve_internal(&env, Some(caller), id)
+    }
+
+    fn approve_internal(env: &Env, caller: Option<Address>, id: u64) -> Result<(), Error> {
+        Self::require_owner_or_admin(env, caller)?;
+        let mut pending = Self::load_pending(env, id)?;
         let now = env.ledger().timestamp();
         if now >= pending.expires_at {
             return Err(Error::PendingExpired);
         }
-        let mut policy = Self::load_policy(&env, &pending.agent)?;
+        let mut policy = Self::load_policy(env, &pending.agent)?;
         Self::check_common(&policy, &pending.merchant, pending.amount, now)?;
+        Self::check_reputation(env, &pending.merchant)?;
         Self::check_office_hours(&policy, now)?;
         let category = Self::check_caps(
-            &env,
+            env,
             &pending.agent,
             &policy,
             &pending.merchant,
             pending.amount,
             now,
         )?;
-        Self::check_frozen(&env, &pending.agent, now)?;
-        Self::check_usd_caps(&env, &pending.agent, &policy, pending.amount, now)?;
+        Self::check_frozen(env, &pending.agent, now)?;
+        Self::check_usd_caps(env, &pending.agent, &policy, pending.amount, now)?;
         if pending.amount > Self::available_balance(env.clone()) {
             return Err(Error::InsufficientBalance);
         }
         Self::execute(
-            &env,
+            env,
             &pending.agent.clone(),
             &pending.merchant.clone(),
             pending.amount,
@@ -831,15 +1027,15 @@ impl LeashVault {
             now,
         );
         pending.status = PendingStatus::Approved;
-        Self::store_pending(&env, &pending);
-        Self::remove_pending_id(&env, id);
+        Self::store_pending(env, &pending);
+        Self::remove_pending_id(env, id);
         PaymentApproved {
             agent: pending.agent,
             merchant: pending.merchant,
             id,
             amount: pending.amount,
         }
-        .publish(&env);
+        .publish(env);
         Ok(())
     }
 
@@ -847,19 +1043,28 @@ impl LeashVault {
     /// counted. Allowed even after the TTL has passed (the owner's
     /// decision wins over expiry bookkeeping).
     pub fn reject_payment(env: Env, id: u64) -> Result<(), Error> {
-        Self::require_owner_auth(&env);
-        let mut pending = Self::load_pending(&env, id)?;
+        Self::reject_internal(&env, None, id)
+    }
+
+    /// v5: `reject_payment` by the owner or an Admin.
+    pub fn reject_payment_as(env: Env, caller: Address, id: u64) -> Result<(), Error> {
+        Self::reject_internal(&env, Some(caller), id)
+    }
+
+    fn reject_internal(env: &Env, caller: Option<Address>, id: u64) -> Result<(), Error> {
+        Self::require_owner_or_admin(env, caller)?;
+        let mut pending = Self::load_pending(env, id)?;
         pending.status = PendingStatus::Rejected;
-        Self::store_pending(&env, &pending);
-        Self::remove_pending_id(&env, id);
-        Self::bump_instance(&env);
+        Self::store_pending(env, &pending);
+        Self::remove_pending_id(env, id);
+        Self::bump_instance(env);
         PaymentRejected {
             agent: pending.agent,
             merchant: pending.merchant,
             id,
             amount: pending.amount,
         }
-        .publish(&env);
+        .publish(env);
         Ok(())
     }
 
@@ -938,11 +1143,18 @@ impl LeashVault {
         env.storage().persistent().get(&DataKey::FreezeState(agent))
     }
     pub fn unfreeze(env: Env, agent: Address) -> Result<(), Error> {
-        Self::require_owner_auth(&env);
+        Self::unfreeze_internal(&env, None, agent)
+    }
+    /// v5: `unfreeze` by the owner or an Admin.
+    pub fn unfreeze_as(env: Env, caller: Address, agent: Address) -> Result<(), Error> {
+        Self::unfreeze_internal(&env, Some(caller), agent)
+    }
+    fn unfreeze_internal(env: &Env, caller: Option<Address>, agent: Address) -> Result<(), Error> {
+        Self::require_owner_or_admin(env, caller)?;
         let key = DataKey::FreezeState(agent.clone());
         env.storage().persistent().set(&key, &FreezeState { window_start: env.ledger().timestamp(), window_count: 0, frozen_until: 0 });
         env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
-        AgentUnfrozen { agent }.publish(&env);
+        AgentUnfrozen { agent }.publish(env);
         Ok(())
     }
     /// Owner sets SEP-40 oracle (None disables USD caps) + asset symbol (e.g. USDC).
@@ -1047,6 +1259,7 @@ impl LeashVault {
         Self::check_frozen(&env, &sub.agent, now)?;
         let mut policy = Self::load_policy(&env, &sub.agent)?;
         Self::check_common(&policy, &sub.merchant, sub.amount, now)?;
+        Self::check_reputation(&env, &sub.merchant)?;
         Self::check_office_hours(&policy, now)?;
         let category = Self::check_caps(&env, &sub.agent, &policy, &sub.merchant, sub.amount, now)?;
         Self::check_usd_caps(&env, &sub.agent, &policy, sub.amount, now)?;
@@ -1068,6 +1281,7 @@ impl LeashVault {
         Self::check_frozen(&env, &agent, now)?;
         let mut policy = Self::load_policy(&env, &agent)?;
         Self::check_common(&policy, &merchant, amount, now)?;
+        Self::check_reputation(&env, &merchant)?;
         Self::check_office_hours(&policy, now)?;
         let category = Self::check_caps(&env, &agent, &policy, &merchant, amount, now)?;
         Self::check_usd_caps(&env, &agent, &policy, amount, now)?;
@@ -1153,6 +1367,7 @@ impl LeashVault {
         Self::check_frozen(&env, &link.agent, now)?;
         let mut policy = Self::load_policy(&env, &link.agent)?;
         Self::check_common(&policy, &link.merchant, link.amount, now)?;
+        Self::check_reputation(&env, &link.merchant)?;
         Self::check_office_hours(&policy, now)?;
         let category = Self::check_caps(&env, &link.agent, &policy, &link.merchant, link.amount, now)?;
         Self::check_usd_caps(&env, &link.agent, &policy, link.amount, now)?;
@@ -1163,6 +1378,328 @@ impl LeashVault {
         env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
         Self::execute(&env, &link.agent.clone(), &link.merchant.clone(), link.amount, &mut policy, category, now);
         BudgetLinkRedeemed { agent: link.agent, merchant: link.merchant, id, amount: link.amount }.publish(&env);
+        Ok(())
+    }
+
+    // ================= v5 =================
+    /// Contract feature version (5). Older vaults have no such entry
+    /// point, so clients can feature-detect by simulation failure.
+    pub fn version(_env: Env) -> u32 { 5 }
+
+    /// Agent pays another registered agent of this vault. Recipient
+    /// must have a policy (not revoked/expired) and != payer. The
+    /// payer's full policy binds exactly as in `pay()` — allowlist
+    /// and reputation are checked against `to_agent`, spend counts
+    /// against the payer, funds land in `to_agent`'s own address.
+    /// Above-threshold amounts revert `ApprovalRequired` (there is
+    /// no agent-to-agent approval queue; lower the amount or have
+    /// the owner adjust the policy).
+    pub fn pay_agent(env: Env, agent: Address, to_agent: Address, amount: i128) -> Result<(), Error> {
+        agent.require_auth();
+        if amount <= 0 { return Err(Error::InvalidAmount); }
+        if to_agent == agent { return Err(Error::SelfPayment); }
+        let now = env.ledger().timestamp();
+        let recipient = env.storage().persistent()
+            .get::<_, Policy>(&DataKey::Policy(to_agent.clone()))
+            .ok_or(Error::RecipientNotAgent)?;
+        if recipient.revoked { return Err(Error::Revoked); }
+        if now >= recipient.expiry { return Err(Error::Expired); }
+        let mut policy = Self::load_policy(&env, &agent)?;
+        Self::check_frozen(&env, &agent, now)?;
+        Self::check_common(&policy, &to_agent, amount, now)?;
+        Self::check_reputation(&env, &to_agent)?;
+        Self::check_office_hours(&policy, now)?;
+        if policy.approval_threshold > 0 && amount > policy.approval_threshold {
+            return Err(Error::ApprovalRequired);
+        }
+        let category = Self::check_caps(&env, &agent, &policy, &to_agent, amount, now)?;
+        Self::check_usd_caps(&env, &agent, &policy, amount, now)?;
+        if amount > Self::available_balance(env.clone()) {
+            return Err(Error::InsufficientBalance);
+        }
+        if Self::velocity_gate(&env, &agent, now) {
+            return Ok(());
+        }
+        Self::execute(&env, &agent, &to_agent, amount, &mut policy, category, now);
+        AgentPay { agent, to_agent, amount }.publish(&env);
+        Ok(())
+    }
+
+    /// Owner configures scheduled auto top-up. `max_total` 0 =
+    /// unlimited lifetime total. Execution pulls from the owner via
+    /// SAC `transfer_from`, so the owner must ALSO grant this vault
+    /// an allowance on the token contract (approve(vault, amount,
+    /// expiration_ledger)) and keep it topped up / unexpired.
+    /// Reconfiguring preserves `spent_total`.
+    pub fn set_topup(env: Env, amount: i128, interval_secs: u64, first_due: u64, max_total: i128) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        let spent_total = Self::get_topup(env.clone()).map(|t| t.spent_total).unwrap_or(0);
+        if amount <= 0 || interval_secs < 60 || max_total < 0
+            || (max_total > 0 && (max_total < amount || max_total <= spent_total)) {
+            return Err(Error::InvalidConfig);
+        }
+        env.storage().instance().set(&DataKey::Topup, &TopupConfig {
+            amount, interval_secs, next_due: first_due, enabled: true, max_total, spent_total,
+        });
+        TopupSet { amount, interval_secs, next_due: first_due, max_total }.publish(&env);
+        Ok(())
+    }
+    pub fn get_topup(env: Env) -> Option<TopupConfig> {
+        env.storage().instance().get(&DataKey::Topup)
+    }
+    /// Owner disables auto top-up (record + spent_total kept;
+    /// re-enable by calling `set_topup` again).
+    pub fn cancel_topup(env: Env) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        let mut cfg = Self::get_topup(env.clone()).ok_or(Error::TopupNotSet)?;
+        cfg.enabled = false;
+        env.storage().instance().set(&DataKey::Topup, &cfg);
+        TopupCancelled {}.publish(&env);
+        Ok(())
+    }
+    /// Anyone executes a due top-up (keeper-friendly). One pull per
+    /// call; missed intervals are skipped. Pulls
+    /// `min(amount, max_total - spent_total)` when capped, disabling
+    /// itself once the cap is reached. Fails (atomically) if the
+    /// owner's SAC allowance to this vault or owner balance is short.
+    pub fn execute_topup(env: Env) -> Result<i128, Error> {
+        let mut cfg = Self::get_topup(env.clone()).ok_or(Error::TopupNotSet)?;
+        if !cfg.enabled { return Err(Error::TopupDisabled); }
+        let now = env.ledger().timestamp();
+        if now < cfg.next_due { return Err(Error::TopupNotDue); }
+        let mut pull = cfg.amount;
+        if cfg.max_total > 0 {
+            let remaining = cfg.max_total - cfg.spent_total;
+            if remaining <= 0 {
+                cfg.enabled = false;
+                env.storage().instance().set(&DataKey::Topup, &cfg);
+                return Err(Error::TopupExhausted);
+            }
+            if pull > remaining { pull = remaining; }
+        }
+        // Skip missed intervals arithmetically (no unbounded loop).
+        let missed = (now - cfg.next_due) / cfg.interval_secs + 1;
+        cfg.next_due = cfg.next_due.saturating_add(missed.saturating_mul(cfg.interval_secs));
+        cfg.spent_total += pull;
+        if cfg.max_total > 0 && cfg.spent_total >= cfg.max_total { cfg.enabled = false; }
+        let next_due = cfg.next_due;
+        let spent_total = cfg.spent_total;
+        env.storage().instance().set(&DataKey::Topup, &cfg);
+        Self::bump_instance(&env);
+        let owner = Self::owner(env.clone());
+        let token_id = Self::token(env.clone());
+        token::Client::new(&env, &token_id).transfer_from(
+            &env.current_contract_address(), &owner, &env.current_contract_address(), &pull,
+        );
+        TopupExecuted { amount: pull, spent_total, next_due }.publish(&env);
+        Deposit { from: owner, amount: pull }.publish(&env);
+        Ok(pull)
+    }
+
+    /// Prior-policy snapshots for an agent, oldest first (max 16).
+    pub fn get_policy_versions(env: Env, agent: Address) -> Vec<PolicyVersion> {
+        env.storage().persistent()
+            .get::<_, PolicyHistory>(&DataKey::PolicyHistory(agent))
+            .map(|h| h.versions)
+            .unwrap_or_else(|| Vec::new(&env))
+    }
+    pub fn get_policy_version(env: Env, agent: Address, version: u64) -> Option<PolicyVersion> {
+        Self::get_policy_versions(env, agent).iter().find(|v| v.version == version)
+    }
+    /// Owner/Admin restores a snapshot policy. Caps, allowlist,
+    /// threshold, hours, category caps, expiry and revoked flag come
+    /// from the snapshot; `spent_today`/`day_bucket` and category
+    /// counters keep their CURRENT values (today's spend is never
+    /// un-counted). The pre-rollback policy is itself snapshotted,
+    /// so a rollback can be rolled back. Freeze/USD config untouched.
+    pub fn rollback_policy(env: Env, caller: Address, agent: Address, version: u64) -> Result<(), Error> {
+        Self::require_owner_or_admin(&env, Some(caller))?;
+        let snapshot = Self::get_policy_version(env.clone(), agent.clone(), version)
+            .ok_or(Error::PolicyVersionNotFound)?;
+        let key = DataKey::Policy(agent.clone());
+        let current: Policy = env.storage().persistent().get(&key).ok_or(Error::NoPolicy)?;
+        Self::snapshot_policy(&env, &agent, &current);
+        let mut restored = snapshot.policy;
+        restored.spent_today = current.spent_today;
+        restored.day_bucket = current.day_bucket;
+        env.storage().persistent().set(&key, &restored);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        Self::bump_instance(&env);
+        PolicySet { agent: agent.clone(), per_tx_cap: restored.per_tx_cap, daily_cap: restored.daily_cap, expiry: restored.expiry }.publish(&env);
+        PolicyRollback { agent, version }.publish(&env);
+        Ok(())
+    }
+
+    /// Owner-only: set/clear a team role. `Role::None` removes the
+    /// address from the team registry. The owner cannot be given a
+    /// role (owner is superuser; `get_role(owner)` returns Admin).
+    pub fn set_role(env: Env, addr: Address, role: Role) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        if addr == Self::owner(env.clone()) { return Err(Error::InvalidConfig); }
+        let mut team: Vec<Address> = env.storage().instance()
+            .get(&DataKey::Team).unwrap_or_else(|| Vec::new(&env));
+        let listed = team.contains(&addr);
+        if role == Role::None {
+            env.storage().persistent().remove(&DataKey::Role(addr.clone()));
+            if listed {
+                if let Some(i) = team.first_index_of(&addr) { team.remove(i); }
+                env.storage().instance().set(&DataKey::Team, &team);
+            }
+        } else {
+            if !listed {
+                if team.len() >= MAX_TEAM { return Err(Error::InvalidConfig); }
+                team.push_back(addr.clone());
+                env.storage().instance().set(&DataKey::Team, &team);
+            }
+            let key = DataKey::Role(addr.clone());
+            env.storage().persistent().set(&key, &role);
+            env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        }
+        RoleSet { addr, role }.publish(&env);
+        Ok(())
+    }
+    /// Role of an address; owner reads as Admin (superuser superset),
+    /// unlisted addresses read as None.
+    pub fn get_role(env: Env, addr: Address) -> Role {
+        if addr == Self::owner(env.clone()) { return Role::Admin; }
+        env.storage().persistent()
+            .get(&DataKey::Role(addr)).unwrap_or(Role::None)
+    }
+    /// Whole team registry with roles, in first-added order.
+    pub fn list_team(env: Env) -> Vec<(Address, Role)> {
+        let team: Vec<Address> = env.storage().instance()
+            .get(&DataKey::Team).unwrap_or_else(|| Vec::new(&env));
+        let mut out = Vec::new(&env);
+        for addr in team.iter() {
+            out.push_back((addr.clone(), Self::get_role(env.clone(), addr)));
+        }
+        out
+    }
+
+    /// Owner-only: score (0-100) and/or flag a merchant. Flagged
+    /// merchants are blocked on every pay path regardless of the
+    /// minimum; see crate docs for unscored-merchant semantics.
+    pub fn set_merchant_reputation(env: Env, merchant: Address, score: u32, flagged: bool) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        if score > 100 { return Err(Error::InvalidConfig); }
+        let key = DataKey::Reputation(merchant.clone());
+        env.storage().persistent().set(&key, &MerchantReputation { score, flagged });
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        ReputationSet { merchant, score, flagged }.publish(&env);
+        Ok(())
+    }
+    /// Owner-only: remove a merchant's score/flag entirely (back to
+    /// unscored = allowed).
+    pub fn clear_merchant_reputation(env: Env, merchant: Address) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        env.storage().persistent().remove(&DataKey::Reputation(merchant.clone()));
+        ReputationSet { merchant, score: 0, flagged: false }.publish(&env);
+        Ok(())
+    }
+    pub fn get_merchant_reputation(env: Env, merchant: Address) -> Option<MerchantReputation> {
+        env.storage().persistent().get(&DataKey::Reputation(merchant))
+    }
+    /// Owner-only: vault-wide minimum score for SCORED merchants
+    /// (0 = off; flagged merchants stay blocked either way).
+    pub fn set_min_reputation(env: Env, score: u32) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        if score > 100 { return Err(Error::InvalidConfig); }
+        env.storage().instance().set(&DataKey::MinReputation, &score);
+        MinReputationSet { score }.publish(&env);
+        Ok(())
+    }
+    pub fn get_min_reputation(env: Env) -> u32 {
+        env.storage().instance().get(&DataKey::MinReputation).unwrap_or(0)
+    }
+
+    /// Agent or owner files a refund request. No funds move; only
+    /// the merchant can approve (paying merchant -> vault) or reject.
+    /// `ref_hash` is opaque (e.g. hash of the original payment).
+    pub fn request_refund(env: Env, caller: Address, agent: Address, merchant: Address, amount: i128, ref_hash: BytesN<32>) -> Result<u64, Error> {
+        if amount <= 0 { return Err(Error::InvalidAmount); }
+        if caller == Self::owner(env.clone()) {
+            caller.require_auth();
+        } else if caller == agent {
+            caller.require_auth();
+        } else {
+            return Err(Error::Unauthorized);
+        }
+        Self::load_policy(&env, &agent)?;
+        let mut ids: Vec<u64> = env.storage().instance()
+            .get(&DataKey::RefundIds).unwrap_or_else(|| Vec::new(&env));
+        if ids.len() >= MAX_PENDING_REFUNDS { return Err(Error::TooManyPending); }
+        let mut mine = 0u32;
+        for id in ids.iter() {
+            if let Some(r) = Self::get_refund(env.clone(), id) {
+                if r.agent == agent { mine += 1; }
+            }
+        }
+        if mine >= MAX_PENDING_REFUNDS_PER_AGENT { return Err(Error::TooManyPending); }
+        let id: u64 = env.storage().instance().get(&DataKey::NextRefundId).unwrap_or(1);
+        let req = RefundRequest {
+            id, agent: agent.clone(), merchant: merchant.clone(), amount,
+            ref_hash, requester: caller, created_at: env.ledger().timestamp(),
+            status: RefundStatus::Pending,
+        };
+        let key = DataKey::Refund(id);
+        env.storage().persistent().set(&key, &req);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage().instance().set(&DataKey::NextRefundId, &(id + 1));
+        ids.push_back(id);
+        env.storage().instance().set(&DataKey::RefundIds, &ids);
+        Self::bump_instance(&env);
+        RefundRequested { agent, merchant, id, amount }.publish(&env);
+        Ok(id)
+    }
+    pub fn get_refund(env: Env, id: u64) -> Option<RefundRequest> {
+        env.storage().persistent().get(&DataKey::Refund(id))
+    }
+    /// Refund requests still awaiting the merchant, oldest first.
+    pub fn get_pending_refunds(env: Env) -> Vec<RefundRequest> {
+        let mut out = Vec::new(&env);
+        let ids: Vec<u64> = env.storage().instance()
+            .get(&DataKey::RefundIds).unwrap_or_else(|| Vec::new(&env));
+        for id in ids.iter() {
+            if let Some(r) = Self::get_refund(env.clone(), id) { out.push_back(r); }
+        }
+        out
+    }
+    /// Merchant approves: merchant auth moves `amount` merchant ->
+    /// vault pool. Does NOT decrement the agent's spent_today.
+    pub fn approve_refund(env: Env, id: u64) -> Result<(), Error> {
+        let mut req = Self::load_refund(&env, id)?;
+        req.merchant.require_auth();
+        req.status = RefundStatus::Approved;
+        Self::store_refund(&env, &req);
+        Self::remove_refund_id(&env, id);
+        let token_id = Self::token(env.clone());
+        token::Client::new(&env, &token_id).transfer(
+            &req.merchant, &env.current_contract_address(), &req.amount,
+        );
+        RefundApproved { agent: req.agent, merchant: req.merchant, id, amount: req.amount }.publish(&env);
+        Ok(())
+    }
+    /// Merchant rejects. No funds move.
+    pub fn reject_refund(env: Env, id: u64) -> Result<(), Error> {
+        let mut req = Self::load_refund(&env, id)?;
+        req.merchant.require_auth();
+        req.status = RefundStatus::Rejected;
+        Self::store_refund(&env, &req);
+        Self::remove_refund_id(&env, id);
+        RefundRejected { agent: req.agent, merchant: req.merchant, id, amount: req.amount }.publish(&env);
+        Ok(())
+    }
+    /// Requester or owner cancels a pending refund request.
+    pub fn cancel_refund(env: Env, caller: Address, id: u64) -> Result<(), Error> {
+        let mut req = Self::load_refund(&env, id)?;
+        if caller != req.requester && caller != Self::owner(env.clone()) {
+            return Err(Error::Unauthorized);
+        }
+        caller.require_auth();
+        req.status = RefundStatus::Cancelled;
+        Self::store_refund(&env, &req);
+        Self::remove_refund_id(&env, id);
+        RefundCancelled { agent: req.agent, merchant: req.merchant, id, amount: req.amount }.publish(&env);
         Ok(())
     }
 
@@ -1197,6 +1734,7 @@ impl LeashVault {
     #[allow(clippy::too_many_arguments)]
     fn set_policy_internal(
         env: &Env,
+        caller: Option<Address>,
         agent: Address,
         per_tx_cap: i128,
         daily_cap: i128,
@@ -1209,7 +1747,7 @@ impl LeashVault {
         category_caps: Vec<CategoryCap>,
         emit_extras: bool,
     ) -> Result<(), Error> {
-        Self::require_owner_auth(&env);
+        Self::require_owner_or_admin(env, caller)?;
         if per_tx_cap <= 0 || daily_cap <= 0 || per_tx_cap > daily_cap {
             return Err(Error::InvalidPolicy);
         }
@@ -1253,6 +1791,12 @@ impl LeashVault {
             }
             agents.push_back(agent.clone());
             env.storage().instance().set(&DataKey::Agents, &agents);
+        }
+
+        // v5: snapshot the prior policy for version history/rollback
+        // (only after all validation above has passed).
+        if let Some(old) = &old_policy {
+            Self::snapshot_policy(env, &agent, old);
         }
 
         // Replacing a policy resets daily + category counters: clear
@@ -1492,6 +2036,81 @@ impl LeashVault {
             }
         }
         Self::bump_instance(env);
+    }
+    /// v5 auth gate for Admin-delegable actions. `None` = plain
+    /// owner entry point (owner + all multisig co-signers + dead-man
+    /// heartbeat, exactly as v4). `Some(caller)`: owner caller takes
+    /// the same owner path; an Admin caller authorizes alone (NOT
+    /// multisig-gated, no heartbeat refresh — deliberate delegation,
+    /// see crate docs); anyone else gets `Unauthorized` before any
+    /// auth is demanded, so simulations surface the real reason.
+    fn require_owner_or_admin(env: &Env, caller: Option<Address>) -> Result<(), Error> {
+        match caller {
+            None => { Self::require_owner_auth(env); Ok(()) }
+            Some(c) if c == Self::owner(env.clone()) => {
+                Self::require_owner_auth(env); Ok(())
+            }
+            Some(c) => {
+                let role: Role = env.storage().persistent()
+                    .get(&DataKey::Role(c.clone())).unwrap_or(Role::None);
+                if role != Role::Admin { return Err(Error::Unauthorized); }
+                c.require_auth();
+                Self::bump_instance(env);
+                Ok(())
+            }
+        }
+    }
+    /// v5 reputation gate (see crate docs): flagged always blocked;
+    /// scored below the vault minimum blocked; unscored allowed.
+    fn check_reputation(env: &Env, merchant: &Address) -> Result<(), Error> {
+        if let Some(rep) = env.storage().persistent()
+            .get::<_, MerchantReputation>(&DataKey::Reputation(merchant.clone()))
+        {
+            if rep.flagged { return Err(Error::LowReputation); }
+            let min: u32 = env.storage().instance()
+                .get(&DataKey::MinReputation).unwrap_or(0);
+            if min > 0 && rep.score < min { return Err(Error::LowReputation); }
+        }
+        Ok(())
+    }
+    /// v5: append a prior-policy snapshot, capping history at
+    /// MAX_POLICY_VERSIONS (oldest dropped, numbers monotonic).
+    fn snapshot_policy(env: &Env, agent: &Address, policy: &Policy) {
+        let key = DataKey::PolicyHistory(agent.clone());
+        let mut hist: PolicyHistory = env.storage().persistent().get(&key)
+            .unwrap_or(PolicyHistory { next_version: 1, versions: Vec::new(env) });
+        let version = hist.next_version;
+        hist.next_version += 1;
+        hist.versions.push_back(PolicyVersion {
+            version, saved_at: env.ledger().timestamp(), policy: policy.clone(),
+        });
+        while hist.versions.len() > MAX_POLICY_VERSIONS {
+            hist.versions.remove(0);
+        }
+        env.storage().persistent().set(&key, &hist);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    }
+    fn load_refund(env: &Env, id: u64) -> Result<RefundRequest, Error> {
+        let req: RefundRequest = env.storage().persistent()
+            .get(&DataKey::Refund(id)).ok_or(Error::RefundNotFound)?;
+        if req.status != RefundStatus::Pending {
+            return Err(Error::RefundNotPending);
+        }
+        Ok(req)
+    }
+    fn store_refund(env: &Env, req: &RefundRequest) {
+        let key = DataKey::Refund(req.id);
+        env.storage().persistent().set(&key, req);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        Self::bump_instance(env);
+    }
+    fn remove_refund_id(env: &Env, id: u64) {
+        let mut ids: Vec<u64> = env.storage().instance()
+            .get(&DataKey::RefundIds).unwrap_or_else(|| Vec::new(env));
+        if let Some(i) = ids.first_index_of(id) {
+            ids.remove(i);
+            env.storage().instance().set(&DataKey::RefundIds, &ids);
+        }
     }
     fn check_frozen(env: &Env, agent: &Address, now: u64) -> Result<(), Error> {
         if let Some(st) = env.storage().persistent().get::<_, FreezeState>(&DataKey::FreezeState(agent.clone())) {

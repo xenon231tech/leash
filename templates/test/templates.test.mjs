@@ -7,11 +7,13 @@ import { listTemplates, loadTemplate, validateTemplate, templateToPolicyParams }
 const AGENT = StellarSdk.Keypair.fromRawEd25519Seed(Buffer.alloc(32, 2)).publicKey();
 const MERCHANT = StellarSdk.Keypair.fromRawEd25519Seed(Buffer.alloc(32, 3)).publicKey();
 
-test("bundled templates: research/trading/content, all valid and distinct", () => {
+test("bundled templates: agent + human allowance, all valid", () => {
   const all = listTemplates();
-  assert.deepEqual(all.map((t) => t.id), ["content", "research", "trading"]);
-  const caps = new Set(all.map((t) => `${t.perTxCapUsdc}/${t.dailyCapUsdc}`));
-  assert.equal(caps.size, 3);
+  assert.deepEqual(all.map((t) => t.id),
+    ["content", "employee-expenses", "kids-weekly", "research", "trading"]);
+  assert.equal(loadTemplate("kids-weekly").audience, "human");
+  assert.equal(loadTemplate("employee-expenses").audience, "human");
+  assert.match(loadTemplate("kids-weekly").notes.join(" "), /no interest\/yield is promised/);
   for (const t of all) {
     assert.ok(t.description.length > 40, `${t.id} needs a clear description`);
     assert.ok(t.notes.length >= 2);

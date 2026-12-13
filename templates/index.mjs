@@ -3,8 +3,9 @@
 // starting point — the on-chain policy is what enforces anything, and
 // the owner still chooses the agent and the merchant allowlist.
 //
-// Templates live as JSON next to this file (research.json,
-// trading.json, content.json) so they are easy to review and diff.
+// Templates live as JSON next to this file (research/trading/content
+// for agents; kids-weekly/employee-expenses for human allowance mode)
+// so they are easy to review and diff.
 import { readFileSync, readdirSync } from "node:fs";
 import { parseAmountToStroops, formatStroops, assertAddress } from "../sdk/src/index.js";
 
@@ -35,6 +36,8 @@ export function validateTemplate(raw, source = "template") {
       raw.nearCapThresholdPct < 1 || raw.nearCapThresholdPct > 100)
     fail('"nearCapThresholdPct" must be between 1 and 100.');
   if (!RISKS.includes(raw.risk)) fail(`"risk" must be one of: ${RISKS.join(", ")}.`);
+  if (raw.audience != null && !["agent", "human"].includes(raw.audience))
+    fail('"audience" must be "agent" or "human" when present.');
   if (!Array.isArray(raw.notes) || !raw.notes.length ||
       raw.notes.some((n) => typeof n !== "string" || !n.trim()))
     fail('"notes" must be a non-empty array of strings.');

@@ -120,3 +120,10 @@ export const setPolicyArgs = (agent, perTxStroops, dailyStroops, expirySecs, all
   StellarSdk.nativeToScVal(BigInt(expirySecs), { type: "u64" }),
   StellarSdk.xdr.ScVal.scvVec(allowlist.map(addrScVal)),
 ];
+
+/** Args for v5 pay_agent(agent, to_agent, amount): agent-to-agent
+ *  payment under the paying agent's policy (phase 9; signature
+ *  assumption documented in docs/INTEGRATION.md). */
+export const payAgentArgs = (agent, toAgent, stroops) => [
+  addrScVal(agent), addrScVal(toAgent), i128ScVal(stroops),
+];

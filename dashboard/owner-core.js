@@ -23,10 +23,11 @@
 
   var DECIMALS = 7;
   var RPC_URL = "https://soroban-testnet.stellar.org";
-  // Vault v3 (deployment-v3.json / deployment.json). The EURC vault
-  // still runs v2 and is read-only in the dashboard.
-  var DEMO_VAULT = "CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W";
-  var VAULT_WASM_HASH = "d54e7b0817f646006e5e2945bb8356aedf5786baed48ffb2dffb3d9bfddad10f";
+  // Demo vault v5 (deployment-v5.json). The EURC vault still runs v2
+  // and is read-only in the dashboard. Keep in sync with the swap
+  // point in dashboard/api/_leash.js.
+  var DEMO_VAULT = "CAJCXQB7T7GEUB7FHG36JEVVQJAJJSVD3U7OMFL6QQJ4MTT2TA5WLGII";
+  var VAULT_WASM_HASH = "4e2d20ed7b5e73b13b5f317561091a6fff38707c07e3328bb6aef6f2c8b424e6";
   var USDC_CONTRACT = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
   var OWNER_ONLY = {
     withdraw: true, set_policy: true, set_policy_v3: true, revoke: true,
@@ -35,18 +36,55 @@
     set_multisig: true, set_deadman: true, heartbeat: true,
     create_subscription: true, cancel_subscription: true,
     escrow_release: true, escrow_refund: true, create_budget_link: true,
+    // v5 owner-only (phase 9). execute_topup / request_refund /
+    // cancel_refund / pay_agent are intentionally not owner-only here:
+    // the contract enforces who may call them, and validateAction adds
+    // a clear pre-sign guard for pay_agent.
+    set_topup: true, cancel_topup: true, set_role: true,
+    set_merchant_reputation: true, set_min_reputation: true,
+    approve_topup_allowance: true,
+    // rollback_policy: owner OR Admin (guarded in validateAction via
+    // context.callerRole). approve/reject_refund: the MERCHANT signs.
+    // pay_agent: the sending agent signs. request_refund: owner/agent.
   };
+  var V5_ACTIONS = ["pay_agent", "set_topup", "cancel_topup", "execute_topup",
+    "rollback_policy", "set_role", "set_merchant_reputation",
+    "set_min_reputation", "request_refund", "approve_refund", "approve_topup_allowance",
+    "reject_refund", "cancel_refund"];
+  var ROLES = ["Admin", "Watcher", "Viewer", "None"];
   var ACTIONS = ["deposit", "withdraw", "set_policy", "set_policy_v3", "revoke",
     "create_vault", "approve_payment", "reject_payment", "set_merchant_category",
     "set_freeze_config", "unfreeze", "set_oracle", "set_usd_caps", "set_multisig",
     "set_deadman", "heartbeat", "create_subscription", "execute_subscription",
     "cancel_subscription", "escrow_hold", "escrow_release", "escrow_refund",
-    "create_budget_link", "redeem_budget_link"];
+    "create_budget_link", "redeem_budget_link",
+    "pay_agent", "set_topup", "cancel_topup", "execute_topup", "rollback_policy",
+    "set_role", "set_merchant_reputation", "set_min_reputation",
+    "request_refund", "approve_refund", "reject_refund", "cancel_refund",
+    "approve_topup_allowance"];
   var ACTION_LABELS = {
     deposit: "Deposit", withdraw: "Withdraw", set_policy: "Set policy",
     set_policy_v3: "Set policy", revoke: "Revoke agent",
     create_vault: "Create my vault", approve_payment: "Approve payment",
     reject_payment: "Reject payment", set_merchant_category: "Set merchant category",
+    set_freeze_config: "Set auto-freeze", unfreeze: "Unfreeze agent",
+    set_oracle: "Set oracle", set_usd_caps: "Set USD caps",
+    set_multisig: "Set multi-sig", set_deadman: "Set dead-man switch",
+    heartbeat: "Owner heartbeat", create_subscription: "Create subscription",
+    execute_subscription: "Execute subscription",
+    cancel_subscription: "Cancel subscription", escrow_hold: "Hold escrow",
+    escrow_release: "Release escrow", escrow_refund: "Refund escrow",
+    create_budget_link: "Create budget link",
+    redeem_budget_link: "Redeem budget link",
+    pay_agent: "Pay agent", set_topup: "Set auto top-up",
+    cancel_topup: "Turn off auto top-up",
+    execute_topup: "Execute top-up", rollback_policy: "Roll back policy",
+    set_role: "Set team role",
+    set_merchant_reputation: "Set merchant reputation",
+    set_min_reputation: "Set minimum reputation",
+    request_refund: "Request refund", approve_refund: "Approve refund",
+    reject_refund: "Reject refund", cancel_refund: "Cancel refund",
+    approve_topup_allowance: "Allow top-up pulls",
   };
   var CATEGORY_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 
@@ -332,6 +370,114 @@
       out.secret = String(inputs.secret || "");
       if (!out.secret) throw friendlyError("Enter the budget link secret code.");
     }
+    // ---- v5 (phase 9) ----
+    // Contract v5 signatures (confirmed from contract source by
+    // sibling C, 13 Dec; pay_agent still assumed — confirm on deploy):
+    //   pay_agent(from_agent, to_agent, amount)   [assumed]
+    //   set_topup(amount, interval_secs, first_due, max_total)
+    //   cancel_topup() / execute_topup() / get_topup()
+    //   rollback_policy(caller, agent, version)
+    //   set_role(address, role: Admin|Watcher|Viewer|None) enum Vec[Symbol]
+    //   set_merchant_reputation(merchant, score 0-100, flagged)
+    //   set_min_reputation(score 0-100)
+    //   request_refund(caller, agent, merchant, amount, ref_hash BytesN32)
+    //   approve_refund(id) / reject_refund(id) / cancel_refund(caller, id)
+    //   get_pending_refunds()
+    var score = function (raw, label) {
+      var n = Number(raw);
+      if (!Number.isInteger(n) || n < 0 || n > 100)
+        throw friendlyError(label + " must be a whole number from 0 to 100 (got \"" + raw + "\").");
+      return n;
+    };
+    if (action === "pay_agent") {
+      out.agent = assertAddress(inputs.agent, "Sending agent address");
+      out.toAgent = assertAddress(inputs.toAgent, "Receiving agent address");
+      if (out.agent === out.toAgent)
+        throw friendlyError("Sending and receiving agent are the same address. Pick two different agents.");
+      out.amountStroops = parseAmountToStroops(inputs.amount, "Agent-to-agent amount");
+      if (walletAddress !== out.agent)
+        throw friendlyError(
+          "Agent-to-agent payment must be signed by the sending robot itself (" +
+          out.agent.slice(0, 6) + "…" + out.agent.slice(-4) +
+          ") — even the owner cannot sign for it. Your wallet (" +
+          walletAddress.slice(0, 6) + "…" + walletAddress.slice(-4) +
+          ") is not the sending robot, so this would be rejected. Connect the " +
+          "sending robot's wallet in Varial. The receiving robot must also have " +
+          "a policy and be on the sender's approved list.");
+    }
+    if (action === "set_topup") {
+      out.amountStroops = parseAmountToStroops(inputs.amount, "Top-up amount");
+      out.intervalSecs = posInt(inputs.intervalSecs || 0, "Top-up interval seconds");
+      if (out.intervalSecs < 60)
+        throw friendlyError("Top-up interval must be at least 60 seconds.");
+      out.maxTotalStroops = parseAmountToStroops(inputs.maxTotal,
+        "Top-up maximum total (safety cap for the whole plan)", { allowZero: true });
+      if (out.maxTotalStroops > 0n && out.maxTotalStroops < out.amountStroops)
+        throw friendlyError("Top-up maximum total (" + fmtStroops(out.maxTotalStroops) +
+          " USDC) is less than one top-up (" + fmtStroops(out.amountStroops) +
+          " USDC). Raise the maximum or lower the amount.");
+      // First top-up is due immediately unless a future time is given.
+      out.firstDue = inputs.firstDue ? posInt(inputs.firstDue, "First top-up time")
+        : Math.floor(Date.now() / 1000);
+    }
+    if (action === "rollback_policy") {
+      if (!isOwner && !(context && context.callerRole === "Admin"))
+        throw friendlyError(
+          "Restoring an old version of the rules needs the box owner or a team " +
+          "Admin. Your wallet is neither for this box, so this would be rejected.");
+      out.agent = assertAddress(inputs.agent, "Agent address");
+      var ver = String(inputs.version == null ? "" : inputs.version).trim();
+      if (!/^\d+$/.test(ver) || BigInt(ver) <= 0n)
+        throw friendlyError("Policy version must be a positive whole number (got \"" + inputs.version + "\").");
+      out.version = BigInt(ver);
+    }
+    if (action === "set_role") {
+      out.roleAddress = assertAddress(inputs.roleAddress, "Team member address");
+      out.role = String(inputs.role || "").trim();
+      if (ROLES.indexOf(out.role) === -1)
+        throw friendlyError("Role must be Admin, Watcher, Viewer, or None (got \"" + inputs.role + "\").");
+      if (ownerAddress && out.roleAddress === ownerAddress && out.role !== "Admin")
+        throw friendlyError("That address is the vault owner. The owner keeps full control; " +
+          "team roles are for other addresses.");
+    }
+    if (action === "set_merchant_reputation") {
+      out.merchant = assertAddress(inputs.merchant, "Merchant address");
+      out.score = score(inputs.score, "Reputation score");
+      out.flagged = Boolean(inputs.flagged);
+    }
+    if (action === "set_min_reputation")
+      out.score = score(inputs.score, "Minimum reputation");
+    if (action === "request_refund") {
+      out.agent = assertAddress(inputs.agent, "Agent address");
+      if (!isOwner && walletAddress !== out.agent)
+        throw friendlyError(
+          "A refund can be requested by the box owner or by the robot that paid. " +
+          "Your wallet is neither, so this would be rejected.");
+      out.merchant = assertAddress(inputs.merchant, "Merchant address");
+      out.amountStroops = parseAmountToStroops(inputs.amount, "Refund amount");
+      var refHex = String(inputs.refHashHex || "").trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(refHex))
+        throw friendlyError("Refund reference must be 64 hex characters " +
+          "(the original payment's transaction hash works). Leave it empty in " +
+          "the console and one is generated for you.");
+      out.refHashHex = refHex;
+    }
+    if (action === "approve_topup_allowance") {
+      out.amountStroops = parseAmountToStroops(inputs.amount,
+        "Top-up pull allowance (total the box may pull from your wallet)");
+      out.spender = assertContractId(inputs.spender, "Vault contract id");
+      out.tokenContract = assertContractId(inputs.tokenContract || USDC_CONTRACT, "Token contract");
+      var exp = Number(inputs.expirationLedger);
+      if (!Number.isInteger(exp) || exp <= 0)
+        throw friendlyError("Allowance expiry ledger is missing. Reload the page so live state can supply it.");
+      out.expirationLedger = exp;
+    }
+    if (["approve_refund", "reject_refund", "cancel_refund"].indexOf(action) !== -1) {
+      var rid = String(inputs.id == null ? "" : inputs.id).trim();
+      if (!/^\d+$/.test(rid) || BigInt(rid) <= 0n)
+        throw friendlyError("Refund request id must be a positive whole number.");
+      out.id = BigInt(rid);
+    }
     return out;
   }
 
@@ -368,6 +514,25 @@
     if (v.action === "escrow_hold") return [addr(v.agent), addr(v.merchant), i128(v.amountStroops), u64(v.releaseAfter), u64(v.expirySecs)];
     if (v.action === "create_budget_link") return [addr(v.agent), addr(v.merchant), i128(v.amountStroops), u64(v.expirySecs), S.xdr.ScVal.scvBytes(hexToBytes(v.codeHashHex))];
     if (v.action === "redeem_budget_link") return [u64(v.id), S.xdr.ScVal.scvBytes(new TextEncoder().encode(v.secret))];
+    if (v.action === "approve_topup_allowance") return [
+      addr(walletAddress), addr(v.spender), i128(v.amountStroops), u32(v.expirationLedger)];
+    if (v.action === "pay_agent") return [addr(v.agent), addr(v.toAgent), i128(v.amountStroops)];
+    if (v.action === "set_topup") return [
+      i128(v.amountStroops), u64(v.intervalSecs), u64(v.firstDue),
+      i128(v.maxTotalStroops)];
+    if (v.action === "cancel_topup" || v.action === "execute_topup") return [];
+    if (v.action === "rollback_policy") return [addr(walletAddress), addr(v.agent), u64(v.version)];
+    if (v.action === "set_role")
+      // Soroban unit-variant enum: ScVec([Symbol("Admin")]) etc.
+      return [addr(v.roleAddress), S.xdr.ScVal.scvVec([symbol(v.role)])];
+    if (v.action === "set_merchant_reputation") return [
+      addr(v.merchant), u32(v.score), S.nativeToScVal(v.flagged, { type: "bool" })];
+    if (v.action === "set_min_reputation") return [u32(v.score)];
+    if (v.action === "request_refund") return [
+      addr(walletAddress), addr(v.agent), addr(v.merchant),
+      i128(v.amountStroops), S.xdr.ScVal.scvBytes(hexToBytes(v.refHashHex))];
+    if (v.action === "cancel_refund") return [addr(walletAddress), u64(v.id)];
+    if (v.action === "approve_refund" || v.action === "reject_refund") return [u64(v.id)];
     if (v.action === "set_policy_v3") {
       return [
         addr(v.agent),
@@ -411,6 +576,10 @@
         ],
       });
     }
+    if (v.action === "approve_topup_allowance")
+      // SAC approve(from, spender, amount, expiration_ledger) on the
+      // token contract — lets execute_topup pull from the owner.
+      return new S.Contract(v.tokenContract).call("approve", ...buildArgs(S, v, walletAddress));
     return new S.Contract(vault).call(v.action, ...buildArgs(S, v, walletAddress));
   }
 
@@ -441,6 +610,18 @@
     var m = raw.match(/Error\(Contract, #(\d+)\)/);
     if (m && CONTRACT_ERRORS[Number(m[1])])
       return friendlyError(CONTRACT_ERRORS[Number(m[1])], raw);
+    if (/reputation/i.test(raw))
+      return friendlyError(
+        "The contract refused this merchant on reputation grounds (flagged, " +
+        "or below the vault minimum). The owner can review the score in the console.", raw);
+    if (/refund/i.test(raw))
+      return friendlyError(
+        "The contract refused this refund action — the request may already be " +
+        "approved, rejected, cancelled, or not yours to act on.", raw);
+    if (/topup|top_up|top-up/i.test(raw))
+      return friendlyError(
+        "Auto top-up is not due yet, is disabled, or the vault balance is still " +
+        "above the threshold.", raw);
     if (/insufficient|balance.*(low|not enough)|#10\b|trustline/i.test(raw))
       return friendlyError(
         "Not enough testnet USDC (or no USDC trustline) in the connected wallet for this " +
@@ -465,7 +646,7 @@
       opts.ownerAddress, opts.context);
     var rpc = opts.rpc || new S.rpc.Server(opts.rpcUrl || RPC_URL);
     var onStatus = opts.onStatus || function () {};
-    onStatus("Preparing " + ACTION_LABELS[v.action].toLowerCase() + "…");
+    onStatus("Preparing " + (ACTION_LABELS[v.action] || v.action).toLowerCase() + "…");
     var account;
     try {
       account = await rpc.getAccount(opts.walletAddress);
@@ -514,6 +695,7 @@
 
   var api = {
     DECIMALS: DECIMALS, RPC_URL: RPC_URL, ACTIONS: ACTIONS,
+    V5_ACTIONS: V5_ACTIONS, ROLES: ROLES,
     ACTION_LABELS: ACTION_LABELS, DEMO_VAULT: DEMO_VAULT,
     VAULT_WASM_HASH: VAULT_WASM_HASH, USDC_CONTRACT: USDC_CONTRACT,
     parseAmountToStroops: parseAmountToStroops, fmtStroops: fmtStroops,

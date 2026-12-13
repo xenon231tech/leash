@@ -17,7 +17,7 @@
 // retrying, and the caller retries the resource later with the
 // approve_payment tx hash once the owner approves (the approved
 // payment emits the same `pay` event the merchant verifies).
-import { callVault, payArgs, requestPaymentArgs } from "./vault.mjs";
+import { callVault, payArgs, payAgentArgs, requestPaymentArgs } from "./vault.mjs";
 
 export class LeashClient {
   constructor({ agentKeypair, vaultId = null, fetchImpl = fetch }) {
@@ -38,6 +38,21 @@ export class LeashClient {
     const { hash } = await callVault(
       this.agent, vaultId, "pay",
       payArgs(this.agent.publicKey(), merchant, stroops),
+    );
+    return hash;
+  }
+
+  /** Agent-to-agent payment (vault v5 pay_agent): pay another agent
+   *  from this agent's policy allowance. The recipient is an agent
+   *  address, not a merchant; caps/allowlist/revoke still apply per
+   *  the contract. Returns tx hash. On a pre-v5 vault this fails in
+   *  simulation and nothing is submitted. */
+  async payAgent(vaultId, toAgent, stroops) {
+    if (toAgent === this.agent.publicKey())
+      throw new Error("agent cannot pay itself");
+    const { hash } = await callVault(
+      this.agent, vaultId, "pay_agent",
+      payAgentArgs(this.agent.publicKey(), toAgent, stroops),
     );
     return hash;
   }

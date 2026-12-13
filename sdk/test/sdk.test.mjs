@@ -195,3 +195,103 @@ test("parseContractError maps codes", () => {
   assert.deepEqual(parseContractError("Error(Contract, #5)"), { code: 5, name: "Revoked" });
   assert.equal(parseContractError("nope"), null);
 });
+
+// ---------------------------------------------------------- phase 9 / v5
+import {
+  simulatePolicy, comparePolicies, taxReport, taxReportToCsv,
+  reputationView, normalizeTeamRole, HUMAN_ALLOWANCE_PRESETS,
+} from "../src/index.js";
+
+test("simulatePolicy what-if replay: caps, allowlist, day rollover", () => {
+  const policy = { perTxCapUsdc: "0.10", dailyCapUsdc: "0.25", allowlist: [MERCHANT] };
+  const day = "2026-12-13T10:00:00Z", next = "2026-12-14T10:00:00Z";
+  const r = simulatePolicy(policy, [
+    { merchant: MERCHANT, amountUsdc: "0.10", at: day },
+    { merchant: MERCHANT, amountUsdc: "0.11", at: day },
+    { merchant: AGENT, amountUsdc: "0.05", at: day },
+    { merchant: MERCHANT, amountUsdc: "0.10", at: day },
+    { merchant: MERCHANT, amountUsdc: "0.10", at: day },
+    { merchant: MERCHANT, amountUsdc: "0.10", at: next },
+  ]);
+  assert.deepEqual(r.results.map((x) => x.reason),
+    [null, "PerTxCapExceeded", "MerchantNotAllowed", null, "DailyCapExceeded", null]);
+  assert.equal(r.acceptedCount, 3);
+  assert.equal(r.acceptedUsdc, "0.3");
+  assert.equal(r.firstRejection, 1);
+  assert.ok(r.notSimulated.includes("office-hours"));
+  const cmp = comparePolicies(policy, { ...policy, dailyCapUsdc: "1" },
+    [{ merchant: MERCHANT, amountUsdc: "0.10", at: day },
+     { merchant: MERCHANT, amountUsdc: "0.10", at: day },
+     { merchant: MERCHANT, amountUsdc: "0.10", at: day }]);
+  assert.deepEqual(cmp.differingIndexes, [2]);
+  assert.equal(simulatePolicy({ ...policy, revoked: true },
+    [{ merchant: MERCHANT, amountUsdc: "0.01", at: day }]).results[0].reason, "Revoked");
+});
+
+test("taxReport groups + csv total, year filter, honest note", () => {
+  const payments = [
+    { txHash: "a", closedAt: "2026-01-05T00:00:00Z", agent: AGENT, merchant: MERCHANT, amountStroops: "500000", ledger: 1 },
+    { txHash: "b", closedAt: "2026-01-20T00:00:00Z", agent: AGENT, merchant: MERCHANT, amountStroops: "1500000", ledger: 2 },
+    { txHash: "c", closedAt: "2025-12-31T00:00:00Z", agent: MERCHANT, merchant: AGENT, amountStroops: "10000000", ledger: 3 },
+  ];
+  const report = taxReport(payments, { year: 2026, labels: { [MERCHANT]: "API Co" } });
+  assert.equal(report.paymentCount, 2);
+  assert.equal(report.grandTotalUsdc, "0.2");
+  assert.equal(report.byMonth[0].key, "2026-01");
+  assert.equal(report.byMerchant[0].label, "API Co");
+  assert.match(report.note, /not tax advice/);
+  const csv = taxReportToCsv(report);
+  assert.ok(csv.includes("TOTAL,,,,,2000000,0.2"));
+  assert.equal(taxReport(payments).grandTotalUsdc, "1.2");
+});
+
+test("reputationView bands/warnings + team roles + human presets", () => {
+  assert.equal(reputationView(null).band, "unrated");
+  assert.equal(reputationView(90).band, "good");
+  assert.match(reputationView(20).warning, /Low reputation/);
+  assert.equal(reputationView(40, 50).belowMin, true);
+  assert.throws(() => reputationView(101), /0-100/);
+  assert.equal(normalizeTeamRole("watcher"), "Watcher");
+  assert.throws(() => normalizeTeamRole("superuser"), /Admin, Watcher, Viewer/);
+  assert.equal(HUMAN_ALLOWANCE_PRESETS["kids-weekly"].audience, "human");
+  assert.ok(HUMAN_ALLOWANCE_PRESETS["employee-expenses"].dailyCapUsdc);
+});
+
+test("v5 builders produce unsigned XDR for assumed method names", async () => {
+  const c = client();
+  const cases = [
+    [await c.buildPayAgentTx({ agent: AGENT, toAgent: MERCHANT, amountUsdc: "0.05" }), "pay_agent"],
+    [await c.buildSetTopupConfigTx({ owner: OWNER, amountUsdc: "5", intervalSecs: 604800, maxTotalUsdc: "50" }), "set_topup"],
+    [await c.buildExecuteTopupTx({ caller: OWNER }), "execute_topup"],
+    [await c.buildCancelTopupTx({ owner: OWNER }), "cancel_topup"],
+    [await c.buildRollbackPolicyTx({ owner: OWNER, agent: AGENT, version: 2 }), "rollback_policy"],
+    [await c.buildSetTeamRoleTx({ owner: OWNER, member: MERCHANT, role: "viewer" }), "set_role"],
+    [await c.buildRemoveTeamMemberTx({ owner: OWNER, member: MERCHANT }), "set_role"],
+    [await c.buildSetMerchantReputationTx({ owner: OWNER, merchant: MERCHANT, score: 80 }), "set_merchant_reputation"],
+    [await c.buildSetMinReputationTx({ owner: OWNER, minScore: 50 }), "set_min_reputation"],
+    [await c.buildRequestRefundTx({ agent: AGENT, merchant: MERCHANT, amountUsdc: "0.05" }), "request_refund"],
+    [await c.buildApproveRefundTx({ caller: MERCHANT, id: 1 }), "approve_refund"],
+    [await c.buildRejectRefundTx({ caller: OWNER, id: 1 }), "reject_refund"],
+    [await c.buildCancelRefundTx({ caller: AGENT, id: 1 }), "cancel_refund"],
+    [await c.buildTokenApproveTx({ owner: OWNER, token: VAULT, amountUsdc: "10", expirationLedger: 999999 }), "approve"],
+  ];
+  for (const [built, method] of cases) {
+    assert.equal(built.method, method);
+    const tx = StellarSdk.TransactionBuilder.fromXDR(built.xdr, StellarSdk.Networks.TESTNET);
+    assert.equal(tx.operations[0].func.value.functionName.toString(), method);
+    assert.equal(tx.signatures.length, 0);
+  }
+  await assert.rejects(async () => c.buildPayAgentTx({ agent: AGENT, toAgent: AGENT, amountUsdc: "1" }), /pay itself/);
+  await assert.rejects(async () => c.buildSetTeamRoleTx({ owner: OWNER, member: MERCHANT, role: "root" }), /Team role/);
+});
+
+test("v5 readers degrade to nulls on a pre-v5 vault (mock sim error)", async () => {
+  const rpc = mockRpc();
+  rpc.simulateTransaction = async () => ({ error: "HostError: Error(WasmVm, InvalidAction)" });
+  const c = new LeashClient({ vaultId: VAULT, sourceAddress: OWNER, rpcImpl: rpc, stellarSdk: StellarSdk });
+  const v5 = await c.getV5State();
+  assert.equal(v5.available, false);
+  assert.equal(v5.topup, null);
+  assert.equal((await c.getMerchantReputation(MERCHANT)).band, "unrated");
+  assert.equal(await c.getPolicyVersions(AGENT), null);
+});

@@ -1,0 +1,19 @@
+{
+  "id": "employee-expenses",
+  "name": "Employee expenses",
+  "audience": "human",
+  "description": "A company-funded expense allowance for one employee: per-purchase and daily caps, approved vendors only, quarterly renewal, instant revoke when the role ends.",
+  "useCase": "Approved-vendor purchases (software, travel, supplies) with an on-chain audit trail of amount, merchant and time for bookkeeping.",
+  "perTxCapUsdc": "25.00",
+  "dailyCapUsdc": "50.00",
+  "expiryDays": 90,
+  "allowlistMode": "required",
+  "nearCapThresholdPct": 75,
+  "risk": "medium",
+  "notes": [
+    "Worst case if the employee key leaks: at most the daily cap per UTC day to allowlisted vendors until expiry or revoke — revoke immediately on departure.",
+    "The on-chain record proves amount/merchant/time, not business purpose; keep receipts and use the bookkeeping report export for reconciliation.",
+    "One policy per employee: caps and revocation are isolated, so one person cannot spend another's allowance.",
+    "Amounts are testnet-sized examples; review against real vendor prices before any mainnet use."
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "network": "stellar:testnet",
+  "version": 5,
+  "vaultContractId": "CAJCXQB7T7GEUB7FHG36JEVVQJAJJSVD3U7OMFL6QQJ4MTT2TA5WLGII",
+  "wasmHash": "4e2d20ed7b5e73b13b5f317561091a6fff38707c07e3328bb6aef6f2c8b424e6",
+  "wasmBytes": 77537,
+  "uploadTx": "f627cdfe91c6291ac43db5cb2f4678e486d5c8423642b679f1f8c3665d9a317e",
+  "createTx": "8dda0172e7e197260506815e83fbbd73d9c78c95ad537a22c9b975e22253c9a4",
+  "owner": "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV",
+  "agents": {
+    "agentA": "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M",
+    "agentB": "GCLTJ6C67SGSCJGQZRTYL2MJG4Z7ZDG3JJZCA734QJVQAXPUWXTATG3L"
+  },
+  "merchant": "GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD",
+  "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+  "oracleAsset": "USDC",
+  "previousVault": "CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W",
+  "deployedAt": "2026-12-13T04:41:33.363Z",
+  "proof": {
+    "deposit": "9b2899fa53d43ad32628b3f23daab5a9628957d6f885041536b470e5e1a559b8",
+    "setMerchantCategory": "0d7510de06c797359a556f34637353f8c884c1a86268b8af79235aea6572e459",
+    "setAgentBCategory": "6343cb5d6307e7f46d391f240ef15e7adf3d444d4770452ea7d8ee51ecff1e76",
+    "setPolicyA": "8f5158b496b5e8c07c1b3982b84763d2fa7535aa75abc05bbf8d328e6b6cc96f",
+    "setPolicyB": "6650a8246991785ba9dce35a77f6b1efd09b544dca0ceb1c547cb749aa79f38e",
+    "payAgent": {
+      "aToBTx": "899d019193f922bb076381b50ccbde9600ce296a3b65c53b689bc8ff34c9733f",
+      "bToATx": "007e73f7e6980bb8d728c4f45c204418adca5df71bf0aa897b787f61a7a33ea3",
+      "selfSim": "SelfPayment",
+      "notAgentSim": "RecipientNotAgent",
+      "thresholdSim": "ApprovalRequired",
+      "perTxSim": "PerTxCapExceeded"
+    },
+    "roles": {
+      "admin": "GBP7KMDY5HEC7SXAJIP4C7AZNCP7QUQZNNZN2INMI5I6BNGQ7FR7GDWK",
+      "setAdminTx": "c8f389dbc0e71d5e86a8c15530efefd1dab1bbd77575c77fdd9c77bcb80bccb1",
+      "setWatcherTx": "ebc96d466e59a6b895af7739a830b5fbb2d2ef16a701f9ad308935428689d9a7",
+      "setViewerTx": "62b438fe0adadf2fdc580e0aedf1a620da837ca382dca2bb275602d9537fa177",
+      "teamSize": 3,
+      "requestTx": "d8aed140d762562e594dd4844e68b8335a6fa7c8f20a41299af0b671b2e0993c",
+      "pendingId": "1",
+      "adminApproveTx": "a280b5c7e6107d0ed0a980865799b78e73697138578e8136b27e44f8f9d1ceab",
+      "adminRevokeTx": "aed6cfa123204f16c51d93d64d9223aa443c535ff67169fe650a4fcb7e7f03c4",
+      "adminSetPolicyTx": "ed668dbacccbebf35c822556f0d97e5d40ff031f6a2b9ab7eaa429bfb628566f",
+      "watcherRevokeSim": "Unauthorized",
+      "adminWithdrawFailedTx": "f844ed84e06d7f0b0ba8852b5119299f8edb7c7ab7ac7f5a2facda1eed5e1156"
+    },
+    "reputation": {
+      "setMinTx": "7ccd667b313027496497fe467144039eebb375b6d83249b73c89fffcaec75444",
+      "unscoredPayTx": "90deecdc25f02c00b2c85c7009f9c81f90aa7111903558dda000d732950b4f88",
+      "setLowTx": "9cdc2eab151edd1ef4fb1054c2f62c09edaf4dfd9a2739ddc7d0c5348aa82683",
+      "lowSim": "LowReputation",
+      "setGoodTx": "4955177a4899658bbfcd17b4cfcfbc2bab3d62dd5a8ac123dcf36924674b91eb",
+      "goodPayTx": "204adb295b58a5d9dac155cf4fd29e1a47c32bdb263750ee6e474973b1212f7c",
+      "flagTx": "5799e512b44c9827bf94754837b3715bfd1f21b6780801b601b307b9b7b16642",
+      "flaggedSim": "LowReputation",
+      "flagAgentBTx": "271d5deaf6ea2bf8fbe1d3aadb1151501431ca2827970a764d8eb2b504b8b0cc",
+      "payAgentFlaggedSim": "LowReputation",
+      "clearAgentBTx": "84be200ac1714f09c630798d294a44b4124250b4cf9df20b0e030a8cf7f943e7",
+      "restoreTx": "60f7a61ad9b35e11125be0c653d21a5476b68e7b5123ea2efb6c5603fecba7f2"
+    },
+    "refund": {
+      "payTx": "1d78bc6c277a4f9f8d0d06442d04da544b46018f00a598ac14ce3bb6b341e2bc",
+      "requestTx": "16dd11dc8276cd491c97f15f7a956aa4f227d1ef2787af467bbeadd9d424f299",
+      "id": "1",
+      "strangerCancelSim": "Unauthorized",
+      "approveTx": "3dcdab4dec1951602cb5e6e60134a6dc6178ec0dcb6f2c3670df90235a715632",
+      "doubleApproveSim": "RefundNotPending",
+      "request2Tx": "894a00dac9f615bf63b88d377b986537ce441ef772bfa04f3b397e91a49963f1",
+      "id2": "2",
+      "rejectTx": "6b74dd980488126cedf7640486fb0470295c3ca4a7316ec6d11cba070d698855",
+      "request3Tx": "1ff2caf52d8d249a08fe5e1a7be62405fb37075a308a62e229933f5d6f4511e4",
+      "id3": "3",
+      "cancelTx": "3ea981e212f0b3deeabbe8fddc533fb768fd747229ec3ef3f3d9a44c23c6a721"
+    },
+    "topup": {
+      "setTx": "79eee5e7a493cbe88d88e4767ee803130c8ce382dd7862ae9d43979efdd63c54",
+      "noAllowanceSim": "#9",
+      "allowanceTx": "2c7fa39ea8fb38d6943dbb9f18c7305a01811713a27a7a938a2a08d5ddd036e4",
+      "executeTx": "b65dcba589a4cd96d66f67dc7da01f7c5e1e3965c022a644bfc016f9b807fa79",
+      "pulled1": "5000000",
+      "notDueSim": "TopupNotDue",
+      "reconfigureTx": "ff97d28ad0653c3f5791ebabc6e1080e9ce8f642be9c127eb25971856052d52b",
+      "execute2Tx": "f80869d3a465a7829836ea1c1e8beb1edc16796e8c6a072ec4755d2d9b1af8f8",
+      "pulled2": "5000000",
+      "disabledSim": "TopupDisabled",
+      "cancelTx": "452cf6a5e21e3604bedb3fcef5f1b41e698437e727b58295b094fe2a12ebe2e8"
+    },
+    "history": {
+      "versionsBefore": 1,
+      "tightenTx": "a415b6128342e717d031ef8a14f84eacf9a3c2b2f0cc7589bac6c189be6f72d7",
+      "tightPayTx": "84b9d9d7fae89fac9f9e4b93d13fe10436e69922ff37c2551e2f034d32da889e",
+      "tightSim": "PerTxCapExceeded",
+      "rollbackVersion": "2",
+      "rollbackTx": "9ee181de0188c8b5f64909b57b571a22a34a71af6d9eccdd0c89d842ff2ff28e",
+      "payAfterRollbackTx": "fdae7a7d6cc07e7219f28415c94aa41ad8803965e096d4e4332a7fc6eda0c24c",
+      "unknownVersionSim": "PolicyVersionNotFound"
+    },
+    "final": {
+      "setOracleTx": "3651791213d43fe0b098cf603eaf0efd91f77d8353306189dde77b9d4b17aa71",
+      "setUsdCapsTx": "1caf469190bcc9732b9526382d966073aaec88259515dfa11fae676bb6e56360",
+      "subscriptionCreateTx": "4cb4b2ba924032f7a4b3e6967de623abd4adc59d0329448de5145a6005f7b2c6",
+      "subscriptionId": "1",
+      "subscriptionExecuteTx": "5e51bd620e2823059255f9da16384861d0935d947ada2d521c21cfc92cea0aaf",
+      "setFreezeTx": "ce93a9caf022847c74de530dd8508464a4ad980b10ac5565f02808f00aa3cf22",
+      "unfreezeTx": "a3937573aca6e7d8b1373dd491c9b40b5c7eeda0e63791b4d5402195e047ae97",
+      "setDeadmanTx": "4051bf01026999cb84db8bbc3f38d6310645d1d36c6f12163e7997ff81b4d1f4",
+      "setTopupTx": "fafa985a2b45fef2f9c41b3cdcb31e8ab289fa79316993dca12d4bef35f02462",
+      "topupAllowanceTx": "ced14d97775ca298c28d7b7b40930db98230648689c3b6ee04f0e76552ccdc32"
+    }
+  },
+  "finalState": {
+    "vaultBalanceStroops": "53800000",
+    "agentAPolicy": "perTx 0.50, daily 5.00, threshold 0.10, category api 2.00/day, allowlist merchant+agentB, USD caps $0.06/tx $5/day via Reflector",
+    "agentBPolicy": "perTx 0.25, daily 1.00, allowlist merchant+agentA, freeze max 2/hour freeze 600s (unfrozen), role Viewer",
+    "team": "Admin GBP7KMDY5HEC7SXAJIP4C7AZNCP7QUQZNNZN2INMI5I6BNGQ7FR7GDWK (ephemeral proof key, secret not saved), Watcher merchant, Viewer agentB",
+    "reputation": "merchant scored 90 unflagged, vault minimum 80 (unscored allowed, flagged blocked)",
+    "topup": "0.50/day from owner, next due +1d, unlimited max_total, spent_total 1.00 preserved, owner SAC allowance 5.00 granted to vault",
+    "subscription": "A -> merchant 0.05/hour active",
+    "deadman": "backup merchant, 30d inactivity"
+  },
+  "provedAt": "2026-12-13T04:45:42.871Z"
+}

@@ -2,7 +2,12 @@
 
 **Put your AI agents on a leash.**
 
-On-chain spending limits for AI agents that pay for APIs in USDC over
+Leash is like giving a robot a weekly allowance: it can only spend
+up to a limit you set, only at shops you approve, and you can take
+the allowance away at any time — the rules are enforced by a smart
+contract, so the robot cannot talk its way around them.
+
+In technical terms: on-chain spending limits for AI agents that pay for APIs in USDC over
 [x402](https://www.x402.org/) on Stellar. One vault, many agents —
 each agent gets its own policy — caps, merchant allowlist, office
 hours, category budgets, and an owner-approval threshold for large
@@ -14,7 +19,7 @@ demo vault. Live on **Stellar testnet**.
 - **Repository:** https://github.com/xenon231tech/leash
 - [![CI](https://github.com/xenon231tech/leash/actions/workflows/ci.yml/badge.svg)](https://github.com/xenon231tech/leash/actions/workflows/ci.yml)
 
-## The problem
+## The problem, in plain words
 
 An AI agent with an x402 client and a funded key can spend until the
 balance is gone. Today's spending caps live in the agent's own code
@@ -22,7 +27,7 @@ balance is gone. Today's spending caps live in the agent's own code
 ignore them, and a compromised agent key puts the whole balance at
 risk.
 
-## How Leash works
+## How it works
 
 1. **Owner** funds one Leash vault (Soroban contract) with USDC and
    sets a policy **per agent**: per-transaction cap, daily cap,
@@ -59,14 +64,14 @@ Merchant API ──verify pay event on-chain──▶ serve resource (200)
 Normal wallet ──stock x402 exact via facilitator──▶ same endpoint
 ```
 
-## Who it's for
+## Who is it for?
 
 Anyone giving an AI agent a budget: developers running autonomous
 agents that buy data/compute per call, teams that want a hard cap and
 an audit trail (every payment is an on-chain event), and API sellers
 who want agent customers without trusting agent-side limits.
 
-## One-command demo
+## Try it (one-command demo)
 
 Prereqs: Node ≥ 22. (Rust + stellar-cli only needed to rebuild the
 contract.) The demo uses pre-funded testnet identities whose keys live
@@ -122,10 +127,10 @@ npm run test:server     # 8 tests: verify/replay/expiry/wrong-amount/multi-agent
 npm run test:contract   # 55 Rust unit tests (policy, multi-agent, v3 rules, v4 safeguards)
 ```
 
-## Live testnet deployment
+## Live test deployment (advanced details)
 
-- **Vault v4 (current demo)**: `CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W`
-  ([explorer](https://stellar.expert/explorer/testnet/contract/CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W))
+- **Vault v5 (current demo)**: `CAJCXQB7T7GEUB7FHG36JEVVQJAJJSVD3U7OMFL6QQJ4MTT2TA5WLGII`
+  ([explorer](https://stellar.expert/explorer/testnet/contract/CAJCXQB7T7GEUB7FHG36JEVVQJAJJSVD3U7OMFL6QQJ4MTT2TA5WLGII))
   — phase 8 safeguards (auto-freeze, USD oracle caps, multisig,
   dead-man, subscriptions, escrow, budget links) on top of v3 rules;
   proof record `deployment-v4.json`, summary
@@ -188,7 +193,7 @@ phase 8 in [PHASE8-REPORT.md](./PHASE8-REPORT.md). Queued next phase
 (9) is listed in [BACKLOG.md](./BACKLOG.md).
 
 
-## Phase 7 additions
+## What was added in phase 7
 
 - **Create your own vault** — connected Varial wallet deploys its own
   vault (now v4 WASM) from the uploaded WASM hash and becomes owner; demo vs
@@ -216,7 +221,7 @@ phase 8 in [PHASE8-REPORT.md](./PHASE8-REPORT.md). Queued next phase
 - **Mainnet: not deployed.** Do not send real funds to any Leash vault
   until the checklist in `docs/MAINNET-READINESS.md` is cleared.
 
-## Phase 8 additions
+## What was added in phase 8
 
 - **Auto-freeze** — per-agent velocity rule; the pay that would exceed
   it freezes the agent on-chain and moves no funds; owner unfreezes.
@@ -242,7 +247,45 @@ phase 8 in [PHASE8-REPORT.md](./PHASE8-REPORT.md). Queued next phase
 - All v4 features proven on testnet: `deployment-v4.json` +
   `scripts/prove-phase8-contract.mjs`.
 
-## Judging criteria mapping
+## What was added in phase 9
+
+Everyday version first; contract names are in the integration guide
+(`docs/INTEGRATION.md`, "Vault v5").
+
+- **Robots can pay each other** — agent-to-agent payments, still
+  under the paying agent's caps and approved list.
+- **Automatic allowance top-up** — the owner approves a limited
+  pull from their own wallet (like a direct-debit limit with a
+  lifetime cap); a due top-up can then be triggered by anyone.
+- **Undo a rule change** — old policies are saved as versions;
+  the owner can roll back to an earlier one.
+- **Team roles** — Admin / Watcher / Viewer. Watcher and Viewer
+  can look but cannot change anything on-chain.
+- **Shop reputation scores** — owner-set 0–100 scores with a
+  minimum-score block and a flag option. A score is a warning
+  aid, not a guarantee; unrated does not mean safe.
+- **Ask for a refund** — refund requests that move no money until
+  approved; reject/cancel paths included.
+- **Try rules before applying them** — offline what-if replay in
+  the SDK (`simulatePolicy`) and CLI (`leash simulate`), with its
+  limits labeled (caps/approved-list/expiry/revoke only).
+- **Bookkeeping export** — payments grouped by agent/shop/month
+  as CSV/JSON (`leash report`). Token-face amounts, not tax advice.
+- **Allowance for people, not just robots** — `kids-weekly` and
+  `employee-expenses` templates.
+- **Public read-only API** — anyone can look, nobody can move
+  money through it (`docs/API.md`).
+- **Interest on idle money (Blend): researched, not integrated.**
+  On testnet, Blend lends a different test dollar (BlendUSDC) than
+  the one in the Leash vault (Circle USDC), and the vault has no
+  Blend accounting — so no yield is promised or displayed anywhere.
+  Evidence and the mainnet path: `docs/BLEND-YIELD.md`.
+- Voice alerts and the v5 dashboard/contract rollout are tracked
+  in `BACKLOG.md` / the phase 9 report; check `/api/state`
+  `vaultVersion` for which vault version the demo currently runs.
+
+
+## For hackathon judges
 
 - **Working product (30)** — deployed multi-agent vault,
   one-command two-agent demo with real testnet txs, live-data
@@ -260,7 +303,7 @@ phase 8 in [PHASE8-REPORT.md](./PHASE8-REPORT.md). Queued next phase
   verification, persistent replay guard, honest docs, event wire
   format pinned by test.
 
-## Honest limits
+## Honest limits (what Leash does not do)
 
 - **Testnet only.** Balances are testnet USDC with no real value.
 - **Leash rail ≠ stock x402 settlement.** Leash payments settle via
@@ -283,6 +326,9 @@ phase 8 in [PHASE8-REPORT.md](./PHASE8-REPORT.md). Queued next phase
   production fleet would shard across vaults or paginate the
   registry.
 - **MPP cancelled** by the owner; never claimed.
+- **No yield/interest** on idle vault funds is promised or shown;
+  Blend integration is blocked on testnet (asset mismatch) —
+  see `docs/BLEND-YIELD.md`.
 - **EURC amounts are micro** (testnet liquidity); the asset path is
   proven, the amounts are not representative. Normal testnet EURC
   amounts need the Circle faucet (captcha, manual).
@@ -291,7 +337,7 @@ phase 8 in [PHASE8-REPORT.md](./PHASE8-REPORT.md). Queued next phase
   environment; install attempt did not complete). No verified-source
   badge is claimed.
 
-## Layout
+## Project layout (for developers)
 
 - `contracts/leash-vault/` — Soroban multi-agent vault + per-agent policy enforcement (Rust, 55 unit tests)
 - `agent/` — Leash client (`leash-client.mjs`), rogue-agent demo, stock x402 payer
@@ -303,8 +349,8 @@ phase 8 in [PHASE8-REPORT.md](./PHASE8-REPORT.md). Queued next phase
 - `sdk/` — `@leash/agent` npm SDK (local, publish-ready, not published)
 - `cli/` — read-only `leash` CLI (`node cli/bin/leash.mjs status`)
 - `notify/` — HMAC webhook + Telegram-ready notifications (bring your own token)
-- `templates/` — research / trading-data / content policy presets
-- `docs/` — integration guide, security audit (internal review), passkey/sponsored-fees, mainnet readiness
+- `templates/` — research / trading-data / content agent presets + kids-weekly / employee-expenses human allowance presets
+- `docs/` — integration guide, public API, Blend yield research, security audit (internal review), passkey/sponsored-fees, mainnet readiness
 - `mpp/` — cancelled rail research only; not executed or claimed
 - `scripts/` — testnet setup, deploy, EURC vault, flow helpers
 

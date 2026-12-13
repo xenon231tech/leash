@@ -2,14 +2,14 @@
 # Leash development backlog (user approved ALL, 13 Dec 2026 ~10:16 WIB)
 Video demo + DoraHacks submission deferred by user until development done.
 
-## Phase 6 (running)
+## Phase 6 — DONE, see PHASE6-REPORT.md
 - Multi-agent vault (per-agent policy/caps/revoke isolation)
 - MPP rail spike/build if provable
 - Second asset (EURC/USDT0) real payment if liquidity exists
 - CI GitHub Actions, LICENSE MIT, Stellar Registry check
 - Dashboard multi-agent update, menu regression check
 
-## Phase 7 queue (round 2)
+## Phase 7 queue (round 2) — DONE, see PHASE7-REPORT.md
 1. Owner approval/co-sign for large payments above threshold
 2. Office-hours time-window rules
 3. Per-category budgets
@@ -38,7 +38,7 @@ Video demo + DoraHacks submission deferred by user until development done.
 
 Rules: testnet only, prove with tx hashes/tests, honest limits, one GitHub push per phase, quality over quantity, menu mobile regression check each dashboard change.
 
-## Phase 9 queue (round 4, user approved 13 Dec ~10:20 WIB)
+## Phase 9 queue (round 4) — DONE 13 Dec 2026, see PHASE9-REPORT.md (item 3 Blend yield blocked on testnet, documented; plain-language website simplification done)
 1. Agent-to-agent payments under policy
 2. Scheduled auto top-up from owner wallet
 3. Yield on idle vault funds via Blend

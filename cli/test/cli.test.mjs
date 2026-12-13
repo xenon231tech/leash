@@ -27,6 +27,12 @@ const mockClient = () => ({
   },
   async getPolicy(agent) { return agent === AGENT ? policy : null; },
   async getPayments() { return payments; },
+  async getV5State() { return { topup: null, team: null, refunds: null, available: false }; },
+  async getRefundRequests() { return null; },
+  async getMerchantReputation(merchant, { minScore } = {}) {
+    return { merchant, score: 40, band: "poor", belowMin: minScore != null && 40 < minScore,
+      warning: "Low reputation score (40/100) — review before paying." };
+  },
 });
 
 async function invoke(argv) {
@@ -88,4 +94,44 @@ test("csv to stdout and to file, proper header/quoting", async () => {
   const written = await invoke(["csv", "--out", out]);
   assert.match(written.out, /Wrote 1 payment\(s\)/);
   assert.equal(readFileSync(out, "utf8"), csv.out);
+});
+
+test("v5 / reputation / refunds degrade honestly", async () => {
+  const v5 = await invoke(["v5"]);
+  assert.equal(v5.code, 0);
+  assert.match(v5.out, /No v5 state readable/);
+  const rep = await invoke(["reputation", MERCHANT]);
+  assert.match(rep.out, /40\/100 \(poor\)/);
+  assert.match(rep.out, /Warning:/);
+  const below = await invoke(["reputation", MERCHANT, "--min", "50"]);
+  assert.equal(below.code, 1);
+  const refunds = await invoke(["refunds"]);
+  assert.match(refunds.out, /No refund requests readable/);
+});
+
+test("report csv/json + simulate what-if over recent payments", async () => {
+  const csv = await invoke(["report"]);
+  assert.equal(csv.code, 0);
+  assert.ok(csv.out.startsWith("date,month,agent,merchant,"));
+  assert.ok(csv.out.includes("TOTAL,,,,,500000,0.05"));
+  const json = await invoke(["report", "--format", "json", "--year", "2026"]);
+  assert.equal(JSON.parse(json.out).grandTotalUsdc, "0.05");
+  const badFormat = await invoke(["report", "--format", "xml"]);
+  assert.equal(badFormat.code, 1);
+  const sim = await invoke(["simulate", "--per-tx", "0.10", "--daily", "0.25",
+    "--allowlist", MERCHANT]);
+  assert.equal(sim.code, 0);
+  assert.match(sim.out, /OK\s+0\.05 USDC/);
+  assert.match(sim.out, /nothing was sent on-chain/);
+  const simJson = await invoke(["simulate", "--per-tx", "0.01", "--daily", "0.25",
+    "--allowlist", MERCHANT, "--json"]);
+  assert.equal(JSON.parse(simJson.out).results[0].reason, "PerTxCapExceeded");
+  const missing = await invoke(["simulate", "--per-tx", "0.10"]);
+  assert.equal(missing.code, 1);
+});
+
+test("templates include human allowance presets", async () => {
+  const all = await invoke(["templates"]);
+  assert.match(all.out, /kids-weekly — Kids weekly allowance/);
+  assert.match(all.out, /employee-expenses — Employee expenses/);
 });

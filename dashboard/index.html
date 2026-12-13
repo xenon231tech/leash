@@ -359,6 +359,47 @@
     .togglebtn{padding:6px 8px;font-size:10px}
     header .wrap{gap:6px}
     header .pill.small{padding:7px 10px;font-size:11px}}
+  /* ---- Phase 9 + plain-language simplification ---- */
+  .roles-3{grid-template-columns:repeat(3,1fr)}
+  .panel{color:var(--ink)} .panel.dark{color:var(--text)}
+  html[data-theme="light"] h1 .grad{background:linear-gradient(90deg,#10131a,#6b64b8);
+    -webkit-background-clip:text;background-clip:text}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px}
+  .steps>*{min-width:0}
+  .step{background:#fff;border-radius:24px;padding:28px;box-shadow:0 24px 60px rgba(16,19,26,.08)}
+  .step .big-num{font-size:44px;font-weight:800;letter-spacing:-.04em;color:#8a7a1e}
+  .step h3{font-size:22px;letter-spacing:-.02em;margin:10px 0}
+  .step p{color:#5a6066;line-height:1.6;font-size:15px}
+  details.advanced{margin-top:16px;border:1px solid var(--line-dark);border-radius:16px;padding:14px 18px;background:rgba(255,255,255,.55)}
+  .activity details.advanced,.hero details.advanced{border-color:var(--line);background:rgba(255,255,255,.03)}
+  details.advanced summary{cursor:pointer;font-weight:700;font-size:15px}
+  details.advanced p,details.advanced li{color:#5a6066;line-height:1.65;font-size:14px;margin-top:10px}
+  .activity details.advanced p{color:var(--muted)}
+  details.advanced code{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+  .simgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
+  .simgrid>*{min-width:0}
+  .simcounts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+  .simcount{border-radius:20px;padding:22px;color:var(--ink)}
+  .simcount .value{font-size:40px;font-weight:800;letter-spacing:-.03em}
+  .simcount .label{font-family:var(--mono);text-transform:uppercase;letter-spacing:.14em;font-size:10px;opacity:.65}
+  .warnbanner{margin-top:20px;border-radius:16px;padding:16px 18px;background:#fbe3ee;
+    border:1px solid rgba(120,20,70,.35);color:#5c1030;line-height:1.6;font-size:15px;overflow-wrap:anywhere}
+  .okbanner{margin-top:20px;border-radius:16px;padding:16px 18px;background:var(--mint);
+    border:1px solid rgba(13,43,29,.25);color:#0d2b1d;line-height:1.6;font-size:15px}
+  .field input[type="month"]{font-family:inherit}
+  .voicerow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+  .voicerow .checkline{margin-top:0}
+  #voiceStatus{color:var(--muted);font-size:14px}
+  .apilist{display:grid;gap:10px;margin-top:24px}
+  .apilist a{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;text-decoration:none;
+    background:#fff;border-radius:16px;padding:16px 20px;box-shadow:0 12px 32px rgba(16,19,26,.06)}
+  .apilist code{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
+  .apilist span{color:#5a6066;font-size:14px}
+  #menuOverlay nav a{font-size:24px;padding:8px 0}
+  @media(max-width:900px){.steps,.simgrid,.roles-3{grid-template-columns:1fr}}
+  @media(max-width:640px){table{min-width:0}td,th{padding:12px 8px;font-size:13px}
+    .simcounts{grid-template-columns:1fr 1fr}.simcount .value{font-size:32px}
+    #menuOverlay nav a{font-size:21px;padding:9px 0}}
 </style>
 </head>
 <body>
@@ -375,39 +416,41 @@
 </header>
 <div id="menuOverlay"><div class="wrap">
   <nav>
-    <a href="#policy"><span>01</span>Live policy</a>
-    <a href="#roles"><span>02</span>Roles</a>
-    <a href="#compare"><span>03</span>Why on-chain</a>
-    <a href="#activity"><span>04</span>Live payments</a>
-    <a href="#analytics"><span>05</span>Analytics</a>
-    <a href="#bazaar"><span>06</span>Bazaar discovery</a>
-    <a href="#console"><span>07</span>Owner console</a>
-    <a href="#status"><span>08</span>Status</a>
-    <a href="#guides"><span>09</span>Guides</a>
-    <a href="#faq"><span>10</span>FAQ</a>
+    <a href="#policy"><span>01</span>Live allowance</a>
+    <a href="#how"><span>02</span>How it works</a>
+    <a href="#activity"><span>03</span>Recent payments</a>
+    <a href="#analytics"><span>04</span>Spending charts</a>
+    <a href="#simulate"><span>05</span>Try new limits safely</a>
+    <a href="#human"><span>06</span>For kids &amp; employees</a>
+    <a href="#reports"><span>07</span>Reports &amp; shop trust</a>
+    <a href="#console"><span>08</span>Owner console</a>
+    <a href="#status"><span>09</span>Status</a>
+    <a href="#guides"><span>10</span>Guides &amp; public data</a>
+    <a href="#faq"><span>11</span>Questions</a>
   </nav>
   <div class="menu-card">
     <span class="badge"><b>Demo</b> · testnet USDC</span>
-    <p>Every number on this page is read live from the Leash vault contract on Stellar testnet. No mock data.</p>
-    <a class="pill primary small" href="#activity">See live payments</a>
+    <p>Leash gives a robot (AI agent) pocket money with rules it cannot break.
+    Every number here is real test money, read live — nothing is made up.</p>
+    <a class="pill primary small" href="#how">How it works</a>
   </div>
 </div></div>
 
 <section class="hero"><div class="wrap">
-  <div class="eyebrow">On-chain spending limits · Stellar testnet</div>
-  <h1>Put your AI agent<br/><span class="grad">on a leash.</span></h1>
-  <p class="sub">Your agents pay for APIs in USDC over x402. One Leash vault holds the
-  budget; every agent gets its own on-chain policy — per-transaction cap, daily cap,
-  merchant allowlist, expiry, instant revoke — enforced by a Soroban contract, so a
-  rogue agent cannot overspend, even with its own key.</p>
+  <div class="eyebrow" data-i18n="heroEyebrow">Pocket money for robots · test money, real rules</div>
+  <h1 data-i18n="heroTitle">Put your AI agent<br/><span class="grad">on a leash.</span></h1>
+  <p class="sub" data-i18n="heroSub">Think of Leash as pocket money for a robot. You put money in a
+  safe box and set simple rules — how much it may spend each time, how much per day,
+  and which shops it may pay. The robot can shop on its own, but it can never break
+  your rules, and you can stop it at any moment.</p>
   <div class="cta">
-    <a class="pill primary" href="#policy">See the live policy</a>
-    <a class="pill ghost" href="#compare">Why on-chain?</a>
+    <a class="pill primary" href="#how" data-i18n="heroCta1">How it works</a>
+    <a class="pill ghost" href="#policy" data-i18n="heroCta2">See the live allowance</a>
   </div>
 
   <div class="datacard" id="policy">
     <div class="row">
-      <span class="eyebrow" id="vaultContextLabel">Demo vault · v4 · agent allowances · live from testnet</span>
+      <span class="eyebrow" id="vaultContextLabel">Demo box · robot allowances · live test money</span>
       <span class="eyebrow"><span class="status-dot">●</span> <span id="policyStatus">Loading…</span></span>
     </div>
     <div class="tiles">
@@ -432,21 +475,46 @@
   Leash moves the limit into a contract none of the parties can argue with.</span></p>
 </div></section>
 
-<section class="reveal light" id="roles"><div class="wrap">
-  <div class="eyebrow">Roles</div>
-  <h2>Four parties. One contract<br/>that says no.</h2>
-  <p class="lede">The owner sets the rules once. The agent spends autonomously inside them.
-  The merchant gets paid per call. The contract checks every rule before a single stroop moves.</p>
+<section class="reveal light" id="how"><div class="wrap">
+  <div class="eyebrow" data-i18n="howEyebrow">How it works</div>
+  <h2 data-i18n="howTitle">Three simple steps.</h2>
+  <p class="lede" data-i18n="howLede">No bank account, no card for the robot. Just a safe box of
+  money and rules that are checked automatically, every single payment.</p>
+  <div class="steps">
+    <div class="step"><div class="big-num">1</div><h3 data-i18n="step1Title">You set the allowance</h3>
+      <p data-i18n="step1Body">You add money and choose the rules: the most the robot may spend in one
+      purchase, the most per day, and which shops or services it may pay.</p></div>
+    <div class="step"><div class="big-num">2</div><h3 data-i18n="step2Title">The robot shops within the rules</h3>
+      <p data-i18n="step2Body">Your robot pays for what it needs by itself. If a payment breaks any
+      rule — too big, over the daily limit, or a shop you did not approve — it is refused
+      automatically. No money moves.</p></div>
+    <div class="step"><div class="big-num">3</div><h3 data-i18n="step3Title">You can stop it anytime</h3>
+      <p data-i18n="step3Body">One tap stops a robot instantly, and you can take your remaining money
+      back whenever you like. Big payments can also wait for your OK first.</p></div>
+  </div>
+  <details class="advanced"><summary>Advanced details (the technical words)</summary>
+    <p>The safe box is a Soroban smart contract (the “vault”) on the Stellar network.
+    The robot is an AI agent with its own key; shops are merchant APIs paid in USDC
+    over the x402 protocol. Rules are checked inside <code>vault.pay()</code> before
+    any token moves. This page runs on Stellar <b>testnet</b> — test money with no
+    real value — so everything here is safe to try.</p></details>
+</div></section>
+
+<section class="reveal light" id="roles" style="padding-top:0"><div class="wrap">
+  <div class="eyebrow">Who does what</div>
+  <h2>You, your robot,<br/>the shop, the rule keeper.</h2>
+  <p class="lede">You set the rules once. The robot spends by itself, inside them.
+  The shop gets paid per use. The rule keeper checks every payment before any money moves.</p>
   <div class="roles">
-    <div class="role" style="background:var(--mint)"><div class="num">01 · Owner</div><h3>Owner</h3><p>Funds one vault, sets a policy per agent, revokes any agent in one transaction.</p><ul><li>Deposits USDC into the vault</li><li>Sets caps, allowlist, expiry</li><li>Revokes or withdraws any time</li></ul></div>
-    <div class="role" style="background:var(--peach)"><div class="num">02 · Agents</div><h3>Agents</h3><p>Each holds its own key and policy, pays APIs autonomously — inside its own caps.</p><ul><li>Pays per API call over x402</li><li>Cannot exceed its own policy</li><li>One revoke never stops the others</li></ul></div>
-    <div class="role" style="background:var(--periwinkle)"><div class="num">03 · Merchant</div><h3>Merchant API</h3><p>Charges per call over x402, verifies the vault payment on-chain.</p><ul><li>Issues the 402 challenge</li><li>Verifies amount + merchant on-chain</li><li>Rejects replays and stale proofs</li></ul></div>
-    <div class="role" style="background:var(--pink)"><div class="num">04 · Contract</div><h3>Contract</h3><p>Checks every rule before funds move. No exceptions, no trust.</p><ul><li>Enforces caps before transfer</li><li>Reverts violations, no partial pay</li><li>Emits an event for every payment</li></ul></div>
+    <div class="role" style="background:var(--mint)"><div class="num">01 · You</div><h3>You (the owner)</h3><p>You hold the money and make the rules. Only you can change them.</p><ul><li>Add money to the safe box</li><li>Set spending limits per robot</li><li>Stop a robot or take money back anytime</li></ul></div>
+    <div class="role" style="background:var(--peach)"><div class="num">02 · Robots</div><h3>Your robots (agents)</h3><p>Each robot gets its own allowance, so one robot can never eat another's budget.</p><ul><li>Pays for services by itself</li><li>Cannot spend past its limits</li><li>Stopping one never stops the others</li></ul></div>
+    <div class="role" style="background:var(--periwinkle)"><div class="num">03 · Shops</div><h3>Shops &amp; services</h3><p>Websites and APIs that charge per use, like paying a few cents per question.</p><ul><li>Asks for payment first</li><li>Checks the payment really happened</li><li>Only approved shops can be paid</li></ul></div>
+    <div class="role" style="background:var(--pink)"><div class="num">04 · Rule keeper</div><h3>The rule keeper</h3><p>Automatic code that checks every rule before money moves. No exceptions.</p><ul><li>Refuses payments that break rules</li><li>Never pays “half” a payment</li><li>Writes down every payment</li></ul></div>
   </div>
 
   <div id="compare" style="margin-top:96px">
     <div class="eyebrow">Comparison</div>
-    <h2>Client-side cap vs<br/>on-chain policy.</h2>
+    <h2>A promise in the robot's code<br/>vs rules it cannot break.</h2>
     <div class="tablecard"><table>
       <thead><tr><th>Dimension</th><th>Cap in agent code</th><th>Leash vault</th></tr></thead>
       <tbody>
@@ -461,19 +529,24 @@
 </div></section>
 
 <section class="reveal marquee-band"><div class="wrap">
-  <div class="eyebrow">Safeguards</div>
-  <h2>Enforced in code.</h2>
-  <p class="lede">Every rule below is checked inside <span style="font-family:ui-monospace,monospace">vault.pay()</span>
-  before any token moves. Violations revert; no partial payments, no exceptions.</p>
+  <div class="eyebrow">Safety rules</div>
+  <h2>Rules the robot<br/>cannot talk its way past.</h2>
+  <p class="lede">Every rule below is checked automatically before money moves.
+  If a payment breaks a rule, it simply does not happen.</p>
+  <details class="advanced"><summary>Advanced details</summary>
+    <p>Checks run inside the Soroban contract's <code>vault.pay()</code>: per-agent
+    per-transaction and daily caps, merchant allowlist, expiry, approval threshold,
+    office hours (UTC), category budgets, USD caps via the Reflector oracle,
+    velocity auto-freeze, and instant revoke. Violations revert the transaction.</p></details>
 </div>
 <div class="marquee"><div class="track" id="marqueeTrack"></div></div>
 </section>
 
 <section class="reveal activity" id="activity"><div class="wrap">
-  <div class="eyebrow">Live payments · Stellar testnet</div>
-  <h2>Real payments,<br/>read from chain.</h2>
-  <p class="lede">Recent <span style="font-family:ui-monospace,monospace">pay</span> events emitted by the vault
-  contract, newest first — each one names the agent that paid. Rows link to the explorer.</p>
+  <div class="eyebrow">Recent payments · test money</div>
+  <h2>Real payments,<br/>nothing made up.</h2>
+  <p class="lede">The newest payments from the demo safe box, newest first. Each row shows
+  which robot paid and links to the public receipt.</p>
   <div class="btnrow"><button class="pill ghost small" id="csvBtn">Export payments CSV</button></div>
   <div class="paylist" id="payList"><div class="empty">Loading live payments…</div></div>
 </div></section>
@@ -486,12 +559,128 @@
     <button class="pill ghost small" id="notifyBtn">Enable budget alerts</button>
     <button class="pill ghost small" id="installBtn" hidden>Install Leash app</button>
   </div>
+  <div class="voicerow" aria-label="Voice alerts">
+    <label class="checkline"><input type="checkbox" id="voiceToggle" />
+      <span><b>Voice alerts</b> — this device speaks when a payment needs your OK,
+      a robot is frozen, or a budget is nearly used up. Off unless you turn it on.</span></label>
+    <button class="pill ghost small" id="voiceTestBtn" type="button">Test voice</button>
+    <button class="pill ghost small" id="voiceMuteBtn" type="button" aria-pressed="false">Mute</button>
+    <span id="voiceStatus" aria-live="polite"></span>
+  </div>
   <div id="analyticsBox"><div class="empty">Loading analytics from live state…</div></div>
 </div></section>
 
+<section class="reveal activity" id="simulate"><div class="wrap">
+  <div class="eyebrow">Try before you change anything</div>
+  <h2>What if the limits<br/>were different?</h2>
+  <p class="lede">Pick new limits and replay the demo box's real recent payments against
+  them. You see how many would have gone through and how many would have been refused —
+  before you change anything for real. Nothing is changed and no money moves.</p>
+  <div class="simgrid">
+    <div class="panel">
+      <h3>New limits to try</h3>
+      <p>Amounts in test dollars — decimals with , or . both work (0,10 = 0.10).</p>
+      <div class="field"><label for="simAgent">Robot</label>
+        <select id="simAgent"><option value="all">All robots (each with its own daily count)</option></select></div>
+      <div class="field"><label for="simPerTx">Max per purchase / max per day</label>
+        <div class="hoursgrid">
+          <input id="simPerTx" type="text" inputmode="decimal" value="0,10" aria-label="Candidate max per purchase" />
+          <input id="simDaily" type="text" inputmode="decimal" value="1,00" aria-label="Candidate max per day" />
+        </div></div>
+      <label class="checkline"><input type="checkbox" id="simHoursEnabled" />
+        <span>Only allow shopping at certain hours (UTC)</span></label>
+      <div class="field"><label>Allowed hours start / end (UTC, end not included)</label>
+        <div class="hoursgrid">
+          <input id="simStartHour" type="text" inputmode="numeric" value="9" aria-label="Simulation start hour UTC" />
+          <input id="simEndHour" type="text" inputmode="numeric" value="17" aria-label="Simulation end hour UTC" />
+        </div></div>
+      <div class="btnrow"><button class="pill dark" id="simRunBtn" type="button">Replay recent payments</button></div>
+      <p style="margin-top:14px">Honest limits: this replays only the recent payments this
+      page can see (about the last 12 hours, at most 50). It checks the three limits
+      above only — not approved shops, expiry, or other safety rules — and it cannot
+      predict future payments.</p>
+    </div>
+    <div class="panel dark">
+      <h3>Result</h3>
+      <div id="simResult"><p>Press “Replay recent payments” to see what would have happened.</p></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="reveal light" id="human"><div class="wrap">
+  <div class="eyebrow">Not just for robots</div>
+  <h2>Pocket money for kids.<br/>Petty cash for employees.</h2>
+  <p class="lede">The same safe box and the same rules work for people. A parent is the
+  owner, a child is the “robot” with an allowance, and only approved shops can be paid.
+  An employer does the same for staff expenses. It is one system — this section just
+  speaks human.</p>
+  <div class="roles roles-3">
+    <div class="role" style="background:var(--mint)"><div class="num">For parents</div>
+      <h3>Kids' allowance</h3><p>Weekly pocket money with a daily ceiling, so Monday cannot
+      spend the whole week. Big purchases wait for your OK.</p></div>
+    <div class="role" style="background:var(--peach)"><div class="num">For employers</div>
+      <h3>Employee expenses</h3><p>Each team member gets a small budget for approved tools
+      and services. Stop one person without touching the others.</p></div>
+    <div class="role" style="background:var(--periwinkle)"><div class="num">Same rules</div>
+      <h3>One rule keeper</h3><p>Kid, employee, or robot — the limits are checked the same
+      automatic way. There is no separate “human mode” contract to trust.</p></div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h3>Weekly allowance presets</h3>
+    <p>Pick one and it fills in the owner console below — check the person and the
+    approved shops, then save the rules. Honest note: the rule keeper counts per day,
+    so a weekly preset sets a daily limit that adds up to about the weekly amount over
+    7 days. There is no separate weekly counter yet.</p>
+    <div class="tplrow" aria-label="Human allowance presets">
+      <button type="button" data-human="kid-small" style="border-color:rgba(16,19,26,.35);color:var(--ink)">Kid · $7/week</button>
+      <button type="button" data-human="kid-standard" style="border-color:rgba(16,19,26,.35);color:var(--ink)">Kid · $35/week</button>
+      <button type="button" data-human="employee" style="border-color:rgba(16,19,26,.35);color:var(--ink)">Employee · $140/week</button>
+      <button type="button" data-human="team" style="border-color:rgba(16,19,26,.35);color:var(--ink)">Team petty cash · $350/week</button>
+    </div>
+    <p id="humanNote" style="margin-top:14px" aria-live="polite"></p>
+  </div>
+</div></section>
+
+<section class="reveal activity" id="reports"><div class="wrap">
+  <div class="eyebrow">Records &amp; trust</div>
+  <h2>Monthly report.<br/>Which shops are trusted?</h2>
+  <p class="lede">Download a simple monthly record of payments for your bookkeeping, and
+  see the trust score the owner gave each shop. Flagged or low-trust shops get a clear
+  warning here.</p>
+  <div class="simgrid">
+    <div class="panel">
+      <h3>Monthly bookkeeping report</h3>
+      <p>Totals by robot, by shop, and by category (when shops have one), for the month
+      you pick. Built in your browser from the payments this page can see.</p>
+      <div class="field"><label for="reportMonth">Month</label>
+        <input id="reportMonth" type="month" /></div>
+      <div class="btnrow">
+        <button class="pill dark small" id="reportCsvBtn" type="button">Download CSV</button>
+        <button class="pill outline-dark small" id="reportJsonBtn" type="button">Download JSON summary</button>
+      </div>
+      <p id="reportNote" style="margin-top:14px" aria-live="polite"></p>
+      <p style="margin-top:10px">Honest limits: this page only sees recent payments
+      (about the last 12 hours, at most 50), so a monthly report can miss older
+      payments in the same month. It is a bookkeeping aid, <b>not tax advice</b> —
+      test money only, and check the public receipts before relying on it.</p>
+    </div>
+    <div class="panel" id="reputation">
+      <h3>Shop trust scores</h3>
+      <p id="reputationNote">Loading trust scores…</p>
+      <div id="reputationBanner"></div>
+      <div class="v4list" id="reputationList"><div class="empty" style="padding:16px 0">Loading shops…</div></div>
+      <details class="advanced"><summary>Advanced details</summary>
+        <p>Trust scores (merchant reputation, 0–100) and flags are set by the vault owner
+        on-chain in vault v5, together with a minimum score. Payments to flagged or
+        below-minimum shops can be refused by the contract. The owner sets scores in
+        the owner console below.</p></details>
+    </div>
+  </div>
+</div></section>
+
 <section class="reveal light" id="bazaar"><div class="wrap">
-  <div class="eyebrow" data-i18n="bazaarEyebrow">x402 Bazaar discovery</div>
-  <h2 data-i18n="bazaarTitle">Find paid APIs.<br/>Pay only allowlisted ones.</h2>
+  <div class="eyebrow" data-i18n="bazaarEyebrow">Shop directory</div>
+  <h2 data-i18n="bazaarTitle">Find services.<br/>Pay only approved ones.</h2>
   <p class="lede">Live catalog from Coinbase's public x402 Bazaar discovery. Honest limit: Stellar
   Bazaar listings settle on <b>pubnet</b>, so this testnet vault cannot pay them yet — discovery is
   read-only here, and any merchant outside your agent's allowlist is flagged. Payment stays on the
@@ -522,75 +711,100 @@
     <div class="role" style="background:var(--periwinkle)"><div class="num">Guide 03</div><h3>Owners</h3><p>Create your own vault with Varial, set caps, USD limits, auto-freeze, multi-sig and dead-man switch.</p><ul><li><a href="#console">Owner console</a></li><li><a href="https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk" target="_blank" rel="noreferrer">Install Varial</a></li></ul></div>
     <div class="role" style="background:var(--pink)"><div class="num">Guide 04</div><h3>Security &amp; status</h3><p>Internal audit notes, honest limits, mainnet readiness checklist and live status.</p><ul><li><a href="https://github.com/xenon231tech/leash/blob/main/docs/SECURITY-AUDIT.md" target="_blank" rel="noreferrer">Security audit notes</a></li><li><a href="#status">Live status</a></li></ul></div>
   </div>
+  <div id="api" style="margin-top:56px">
+    <div class="eyebrow">Public data (API)</div>
+    <h2 style="font-size:clamp(28px,3.5vw,42px)">Anyone can read.<br/>Nobody can spend.</h2>
+    <p class="lede">Free read-only data feeds for developers — no account, no key, test
+    money only. Payments cover a recent window (about 12 hours, at most 50), never
+    full history; each response says so.</p>
+    <div class="apilist">
+      <a href="/api/state" target="_blank" rel="noreferrer"><code>GET /api/state</code><span>Everything on this page, as data</span></a>
+      <a href="/api/policy" target="_blank" rel="noreferrer"><code>GET /api/policy?agent=G…</code><span>One robot's rules (or all robots)</span></a>
+      <a href="/api/payments?limit=10" target="_blank" rel="noreferrer"><code>GET /api/payments?limit=10</code><span>Recent payments, newest first</span></a>
+      <a href="/api/reputation" target="_blank" rel="noreferrer"><code>GET /api/reputation</code><span>Shop trust scores (vault v5)</span></a>
+      <a href="/api/docs" target="_blank" rel="noreferrer"><code>GET /api/docs</code><span>Index of all data feeds</span></a>
+    </div>
+    <p style="margin-top:16px;color:#5a6066">Full reference:
+      <a href="https://github.com/xenon231tech/leash/blob/main/docs/API.md" target="_blank" rel="noreferrer">docs/API.md</a>
+      in the open-source repo.</p>
+  </div>
 </div></section>
 
 <section class="reveal light" id="console"><div class="wrap">
-  <div class="eyebrow">Owner console</div>
-  <h2>Fund it. Cap it.<br/>Revoke it.</h2>
-  <p class="lede">Connect Varial (formerly Freighter) on testnet, create your own vault in one transaction,
-  then deposit, set a policy for any agent address, approve big payments, revoke one agent,
-  or withdraw — as its owner. The shared demo vault stays read-only for visitors. Signing happens in your wallet —
-  this page never sees a secret key.
-  No wallet yet? <a href="https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk" target="_blank" rel="noopener">Install Varial from the Chrome Web Store</a>, or use the CLI demo in the repo (<span style="font-family:ui-monospace,monospace">npm run demo</span>).</p>
+  <div class="eyebrow" data-i18n="consoleEyebrow">Owner console</div>
+  <h2 data-i18n="consoleTitle">Your money.<br/>Your rules.</h2>
+  <p class="lede" data-i18n="consoleLede">Connect your Varial wallet, create your own safe box,
+  add test money, and set each robot's limits. You approve big payments, stop a robot,
+  or take money back — only you can, because only your wallet can sign. This page never
+  sees your secret key.</p>
+  <p class="lede" style="margin-top:12px">No wallet yet?
+  <a href="https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk" target="_blank" rel="noopener">Install Varial from the Chrome Web Store</a>
+  (free), switch it to Testnet, then come back here.</p>
+  <div class="warnbanner" style="max-width:760px"><b>Demo box vs your box:</b>
+  the numbers at the top of this page come from a shared <b>demo</b> safe box that
+  belongs to the Leash team — you can look, but you cannot spend from it or put money
+  in it. Press <b>“Create my vault”</b> to get <b>your own</b> box that only you control.</div>
   <div class="console">
     <div class="panel">
-      <h3>Wallet &amp; vault</h3>
-      <p id="walletState" aria-live="polite">Varial not connected.</p>
+      <h3 data-i18n="walletTitle">Your wallet &amp; safe box</h3>
+      <p id="walletState" aria-live="polite">Varial not connected yet.</p>
       <div class="btnrow">
-        <button class="pill dark" id="connectBtn">Connect Varial</button>
-        <button class="pill outline-dark" data-action="create_vault" id="createVaultBtn">Create my vault</button>
+        <button class="pill dark" id="connectBtn" data-i18n="connectBtn">Connect Varial</button>
+        <button class="pill outline-dark" data-action="create_vault" id="createVaultBtn" data-i18n="createVaultBtn">Create my vault</button>
       </div>
       <div class="switcher" role="group" aria-label="Vault context">
         <button id="ctxDemoBtn" aria-pressed="true">Demo vault</button>
         <button id="ctxMineBtn" aria-pressed="false" disabled>My vault</button>
       </div>
-      <div class="vault-banner" id="vaultBanner">Demo vault (v4, shared): anyone can look, but only its
-        owner can deposit, set policy, approve, revoke, or withdraw. Visitor deposits are blocked —
-        money sent to a shared demo vault could not be withdrawn by you. Create your own vault to
-        run everything as its owner.</div>
-      <div class="field"><label>Agent address (policy applies to this agent only)</label>
+      <div class="vault-banner" id="vaultBanner">You are looking at the shared DEMO box.
+        Anyone can look, but only its owner can change anything — and putting your money
+        in is blocked, because you could not take it back out. Create your own box to
+        run everything yourself.</div>
+      <div class="field"><label data-i18n="agentLabel">Robot address (rules apply to this robot only)</label>
         <input id="agentInput" list="knownAgents" value="GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M" autocomplete="off" spellcheck="false" />
         <datalist id="knownAgents"></datalist>
         <div class="addr-chip" id="agentChip"></div></div>
-      <div class="field"><label>Merchant allowlist (comma-separated)</label>
+      <div class="field"><label data-i18n="allowlistLabel">Approved shops (addresses, comma-separated)</label>
         <input id="allowlistInput" value="GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD" autocomplete="off" spellcheck="false" />
         <div class="addr-chip" id="allowlistChip"></div></div>
-      <div class="field"><label>Merchant category (budget label, e.g. api)</label>
+      <div class="field"><label data-i18n="merchantCatLabel">Shop label, e.g. “api” (for category budgets)</label>
         <div class="hoursgrid">
           <input id="merchantInput" value="GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD" autocomplete="off" spellcheck="false" aria-label="Merchant address" />
           <input id="merchantCategoryInput" value="api" autocomplete="off" spellcheck="false" aria-label="Category name, empty clears" placeholder="category (empty = clear)" />
         </div>
         <div class="addr-chip" id="merchantChip"></div></div>
       <div class="btnrow">
-        <button class="pill outline-dark small" data-action="set_merchant_category">Set merchant category</button>
+        <button class="pill outline-dark small" data-action="set_merchant_category">Save shop label</button>
       </div>
       <div id="ownerStatus" aria-live="polite"></div>
     </div>
     <div class="panel dark">
-      <h3>Policy actions</h3>
-      <p>Amounts in testnet USDC — decimals with , or . both work (0,10 = 0.10). Setting a policy also re-enables that agent if revoked; other agents are untouched. Payments above the approval threshold wait in your approval inbox below instead of paying instantly.</p>
+      <h3 data-i18n="rulesTitle">Money &amp; rules</h3>
+      <p data-i18n="rulesBody">Amounts are test dollars — decimals with , or . both work (0,10 = 0.10).
+      Saving rules also switches a stopped robot back on; other robots are untouched.
+      Payments bigger than your “ask me first” line wait for your OK below.</p>
       <div class="tplrow" aria-label="Policy templates">
-        <button type="button" data-template="research">Research template</button>
-        <button type="button" data-template="trading">Trading-data template</button>
-        <button type="button" data-template="content">Content template</button>
+        <button type="button" data-template="research">Research robot preset</button>
+        <button type="button" data-template="trading">Market-data robot preset</button>
+        <button type="button" data-template="content">Content robot preset</button>
       </div>
-      <div class="field"><label>Deposit / withdraw amount</label>
+      <div class="field"><label data-i18n="amountLabel">Amount to add or take back</label>
         <input id="amountInput" type="text" inputmode="decimal" autocomplete="off" value="5" /></div>
-      <div class="field"><label>Per-tx cap / daily cap</label>
+      <div class="field"><label data-i18n="capsLabel">Max per purchase / max per day</label>
         <div class="hoursgrid">
           <input id="perTxInput" type="text" inputmode="decimal" autocomplete="off" value="0,10" aria-label="Per-transaction cap" />
           <input id="dailyInput" type="text" inputmode="decimal" autocomplete="off" value="5" aria-label="Daily cap" />
         </div></div>
-      <div class="field"><label>Approval threshold (0 or empty = off; must be below per-tx cap)</label>
+      <div class="field"><label data-i18n="thresholdLabel">“Ask me first” above this amount (0 or empty = never ask)</label>
         <input id="thresholdInput" type="text" inputmode="decimal" autocomplete="off" value="0,05" /></div>
       <label class="checkline"><input type="checkbox" id="hoursEnabledInput" />
-        <span>Office hours only (UTC) — agent can pay only inside this window</span></label>
-      <div class="field"><label>Window start / end (UTC hour 0–23, end exclusive)</label>
+        <span data-i18n="hoursLabel">Shopping hours only — robot may pay only inside this window (UTC)</span></label>
+      <div class="field"><label>Hours start / end (UTC 0–23, end not included)</label>
         <div class="hoursgrid">
           <input id="startHourInput" type="text" inputmode="numeric" autocomplete="off" value="9" aria-label="Office hours start UTC" />
           <input id="endHourInput" type="text" inputmode="numeric" autocomplete="off" value="17" aria-label="Office hours end UTC" />
         </div></div>
-      <div class="field"><label>Category daily caps (optional, e.g. api · 1,00)</label>
+      <div class="field"><label data-i18n="catCapsLabel">Daily limit per shop label (optional, e.g. api · 1,00)</label>
         <div class="catrow">
           <input id="cat1Name" type="text" autocomplete="off" spellcheck="false" placeholder="category" aria-label="Category 1 name" />
           <input id="cat1Cap" type="text" inputmode="decimal" autocomplete="off" placeholder="cap / day" aria-label="Category 1 daily cap" />
@@ -599,7 +813,7 @@
           <input id="cat2Name" type="text" autocomplete="off" spellcheck="false" placeholder="category" aria-label="Category 2 name" />
           <input id="cat2Cap" type="text" inputmode="decimal" autocomplete="off" placeholder="cap / day" aria-label="Category 2 daily cap" />
         </div></div>
-      <div class="field"><label>Policy expiry</label>
+      <div class="field"><label data-i18n="expiryLabel">Rules expire after</label>
         <select id="expiryDaysInput">
           <option value="7" selected>7 days</option>
           <option value="14">14 days</option>
@@ -607,28 +821,32 @@
           <option value="90">90 days</option>
         </select></div>
       <div class="btnrow grid">
-        <button class="pill primary" data-action="deposit">Deposit</button>
-        <button class="pill ghost" data-action="set_policy_v3">Set policy</button>
-        <button class="pill danger" data-action="revoke">Revoke agent</button>
-        <button class="pill ghost" data-action="withdraw">Withdraw</button>
+        <button class="pill primary" data-action="deposit" data-i18n="depositBtn">Add money</button>
+        <button class="pill ghost" data-action="set_policy_v3" data-i18n="setPolicyBtn">Save rules</button>
+        <button class="pill danger" data-action="revoke" data-i18n="revokeBtn">Stop this robot</button>
+        <button class="pill ghost" data-action="withdraw" data-i18n="withdrawBtn">Take money back</button>
       </div>
     </div>
   </div>
 
   <div class="panel" style="margin-top:16px" id="approvalInbox">
-    <h3>Approval inbox</h3>
-    <p id="inboxNote">Payments above an agent's approval threshold wait here. Only the vault owner
-      can approve or reject; approving pays the merchant immediately (all caps are re-checked
-      on-chain at that moment).</p>
+    <h3 data-i18n="inboxTitle">Payments waiting for your OK</h3>
+    <p id="inboxNote">Payments bigger than a robot's “ask me first” line wait here. Only
+      the box owner can say yes or no; saying yes pays the shop right away, with every
+      rule checked again at that moment.</p>
     <div class="inbox" id="inboxList"><div class="empty" style="padding:16px 0">Loading pending approvals…</div></div>
   </div>
 
   <div class="panel" style="margin-top:16px" id="v4Panel">
-    <h3>Vault v4 safeguards</h3>
-    <p>Auto-freeze velocity rules, USD caps via the Reflector SEP-40 oracle, co-signer
-      multi-sig, dead-man switch, subscriptions, escrow and one-time budget links.
-      Owner actions run on the selected vault context above; demo vault stays read-only
-      for visitors. Lists below are read live from the demo vault.</p>
+    <h3>Extra safety tools (advanced)</h3>
+    <p>Optional extras for owners who want them: automatic freezing when a robot shops
+    too fast, dollar limits, a second approver, a backup plan if you disappear,
+    regular payments, held payments, and one-time spending links. They act on the box
+    selected above; the demo box stays read-only for visitors.</p>
+    <details class="advanced"><summary>What are these called technically?</summary>
+      <p>Velocity auto-freeze, USD caps via the Reflector SEP-40 price oracle, N-of-N
+      co-signer multi-sig, dead-man switch, subscriptions, escrow hold/release, and
+      one-time budget links (vault v4). Lists below are read live from the demo vault.</p></details>
     <div class="explainers">
       <div>
         <div class="field"><label>Auto-freeze: max payments / window secs / freeze secs (agent above)</label>
@@ -687,10 +905,102 @@
     <div class="v4list" id="v4List"><div class="empty" style="padding:16px 0">Loading v4 state…</div></div>
   </div>
 
+  <div class="panel" style="margin-top:16px" id="v5Panel">
+    <h3>New tools (vault v5)</h3>
+    <p id="v5Note">Checking whether these tools are live on the demo box…</p>
+    <p>Automatic top-ups, robot-to-robot payments, undoing rule changes, team roles,
+    shop trust scores, and refund requests. They act on the box selected above and
+    need its owner (or the sending robot) to sign in Varial.</p>
+    <details class="advanced"><summary>Advanced details</summary>
+      <p>Contract functions: <code>pay_agent(agent, to_agent, amount)</code>,
+      <code>set_topup(amount, interval_secs, first_due, max_total)</code> +
+      <code>execute_topup</code>/<code>cancel_topup</code>/<code>get_topup</code>,
+      <code>get_policy_versions</code> + <code>rollback_policy(caller, agent, version)</code>,
+      <code>set_role</code>/<code>get_role</code>/<code>list_team</code> (Admin/Watcher/Viewer),
+      <code>set_merchant_reputation</code>/<code>set_min_reputation</code>, and
+      <code>request_refund(caller, agent, merchant, amount, ref_hash)</code> with
+      merchant-signed approve/reject. If the selected box does not run v5 yet, these
+      buttons explain that instead of asking you to sign something that would fail.
+      Earning yield/interest on idle money is <b>not available on testnet yet</b>
+      (Blend asset mismatch) — Leash does not claim any APY.</p></details>
+    <div class="explainers">
+      <div>
+        <p><b>Automatic top-up</b> — refill the box from your wallet on a schedule.
+        Two steps: save the plan, then allow the box to pull that total from your
+        wallet. Anyone can trigger a due top-up; it can never pull more than your cap.</p>
+        <div class="field"><label>Top-up amount / every how many seconds</label>
+          <div class="hoursgrid">
+            <input id="topupAmountInput" type="text" inputmode="decimal" value="5" aria-label="Top-up amount" />
+            <input id="topupIntervalInput" type="text" inputmode="numeric" value="86400" aria-label="Top-up interval seconds" />
+          </div></div>
+        <div class="field"><label>Maximum total for the whole plan (0 = no cap)</label>
+          <input id="topupMaxTotalInput" type="text" inputmode="decimal" value="50" aria-label="Top-up maximum total" /></div>
+        <div class="btnrow">
+          <button class="pill outline-dark small" data-action="set_topup">1 · Save top-up plan</button>
+          <button class="pill outline-dark small" data-action="approve_topup_allowance">2 · Allow the box to pull</button>
+          <button class="pill outline-dark small" data-action="execute_topup">Top up now</button>
+          <button class="pill outline-dark small" data-action="cancel_topup">Turn off top-up</button>
+        </div>
+        <div class="v4list" id="topupList"></div>
+        <div class="field"><label>Robot pays another robot: receiving robot / amount</label>
+          <div class="hoursgrid">
+            <input id="toAgentInput" autocomplete="off" spellcheck="false" placeholder="G… receiving robot" aria-label="Receiving agent address" />
+            <input id="payAgentAmountInput" type="text" inputmode="decimal" value="0,10" aria-label="Agent-to-agent amount" />
+          </div>
+          <div class="addr-chip" id="toAgentChip"></div></div>
+        <p style="font-size:14px">The sending robot is the robot address above. Its own
+        limits still apply, the receiving robot must have rules and be on the sender's
+        approved list, and the <b>sending robot itself signs</b> — even the owner cannot
+        sign for it.</p>
+        <div class="btnrow"><button class="pill outline-dark small" data-action="pay_agent">Pay the other robot</button></div>
+        <div class="field"><label>Undo rule changes: go back to version</label>
+          <input id="rollbackVersionInput" type="text" inputmode="numeric" placeholder="version number" aria-label="Policy version to roll back to" /></div>
+        <div class="btnrow"><button class="pill outline-dark small" data-action="rollback_policy">Restore that version</button></div>
+        <div class="v4list" id="policyHistoryList"><div class="empty" style="padding:16px 0">Rule history loads with live state…</div></div>
+      </div>
+      <div>
+        <div class="field"><label>Team member address / role</label>
+          <div class="hoursgrid">
+            <input id="roleAddressInput" autocomplete="off" spellcheck="false" placeholder="G… team member" aria-label="Team member address" />
+            <select id="roleSelect" aria-label="Team role">
+              <option value="Admin">Admin — can help manage</option>
+              <option value="Watcher" selected>Watcher — can look closely</option>
+              <option value="Viewer">Viewer — read-only</option>
+              <option value="None">None — remove role</option>
+            </select>
+          </div>
+          <div class="addr-chip" id="roleChip"></div></div>
+        <div class="btnrow"><button class="pill outline-dark small" data-action="set_role">Save team role</button></div>
+        <div class="v4list" id="rolesList"></div>
+        <div class="field"><label>Shop trust score for the shop above (0–100)</label>
+          <div class="hoursgrid">
+            <input id="repScoreInput" type="text" inputmode="numeric" value="80" aria-label="Merchant reputation score" />
+            <input id="minRepScoreInput" type="text" inputmode="numeric" value="50" aria-label="Minimum reputation score" />
+          </div></div>
+        <label class="checkline"><input type="checkbox" id="repFlaggedInput" />
+          <span>Flag this shop as risky (warn everyone, block if rules say so)</span></label>
+        <div class="btnrow">
+          <button class="pill outline-dark small" data-action="set_merchant_reputation">Save shop trust</button>
+          <button class="pill outline-dark small" data-action="set_min_reputation">Save minimum trust</button>
+        </div>
+        <div class="field"><label>Ask a shop for a refund: amount (robot + shop above)</label>
+          <input id="refundAmountInput" type="text" inputmode="decimal" value="0,05" aria-label="Refund amount" /></div>
+        <div class="field"><label>Original payment receipt hash (optional, 64 hex)</label>
+          <input id="refundRefInput" autocomplete="off" spellcheck="false" placeholder="leave empty to generate a reference" aria-label="Refund reference hash" /></div>
+        <div class="btnrow"><button class="pill outline-dark small" data-action="request_refund">Request refund</button></div>
+        <p style="font-size:14px">The owner or the robot that paid can ask. The
+        <b>shop</b> then approves (money returns to the box) or rejects — the owner
+        cannot force a refund.</p>
+        <h3 style="margin-top:24px;font-size:20px">Refund requests</h3>
+        <div class="v4list" id="refundList"><div class="empty" style="padding:16px 0">Loading refund requests…</div></div>
+      </div>
+    </div>
+  </div>
+
   <div class="explainers">
     <div class="panel">
       <h3>Notifications</h3>
-      <p>Get told when an agent spends, nears its daily cap, is revoked, or needs your approval.
+      <p>Get told when a robot spends, nearly uses up its day, is stopped, or needs your OK.
       The open-source <code>notify/</code> package polls this page's <code>/api/state</code>
       (including <code>pendingApprovals</code>) and delivers signed webhooks or Telegram messages
       to <em>your own</em> endpoint or bot. Nothing is sent from this page and no bot token is
@@ -698,7 +1008,7 @@
     </div>
     <div class="panel dark">
       <h3>SDK &amp; CLI</h3>
-      <p>Agents integrate with the <code>agent/</code> client: above-threshold payments queue via
+      <p>Developers: robots integrate with the <code>agent/</code> client: above-threshold payments queue via
       <code>request_payment</code> automatically. The read-only <code>cli/</code>
       (<code>leash status</code>, <code>leash policy</code>, <code>leash csv</code>) and the
       <code>sdk/</code> package read the same vault state and build unsigned transactions —
@@ -737,28 +1047,32 @@
 
   <div class="faq" id="faq" style="margin-top:96px">
     <div>
-      <div class="eyebrow">FAQ</div>
-      <h2>Questions,<br/>answered plainly.</h2>
+      <div class="eyebrow">Questions</div>
+      <h2>Answered<br/>plainly.</h2>
     </div>
     <div>
-      <details open><summary>Is this mainnet?<span>+</span></summary>
-        <p>No. This is a Stellar testnet demo for Stellar Hacks: Full Orbit. Balances are testnet USDC with no real value. The contract design is network-agnostic.</p></details>
-      <details><summary>How does the agent pay an x402 API?<span>+</span></summary>
-        <p>The merchant returns a standard x402 402 challenge plus Leash terms. The agent settles by calling <span style="font-family:ui-monospace,monospace">vault.pay()</span>, then retries with the tx hash. The merchant verifies the vault's pay event on-chain — amount, merchant, freshness, single redemption — before serving.</p></details>
-      <details><summary>What if the agent key is compromised?<span>+</span></summary>
-        <p>The attacker inherits the leash, not the wallet: per-tx and daily caps, merchant allowlist, and expiry still apply, and the owner can revoke in one transaction.</p></details>
-      <details><summary>Can one vault serve multiple agents?<span>+</span></summary>
-        <p>Yes — that is the point. Each agent address gets its own policy: its own per-tx and daily caps, merchant allowlist, expiry, daily counter, and revoke switch. Revoking one agent never stops the others, and every payment event names the agent that paid. The live card above lists the vault's agents straight from chain.</p></details>
-      <details><summary>Can normal wallets still pay?<span>+</span></summary>
-        <p>Yes. The demo merchant also mounts the stock x402 exact scheme, so ordinary Stellar wallets pay through a facilitator on the same endpoint. An MPP charge rail was explored and cancelled; it is not offered. Leash policy enforcement applies to the vault rail.</p></details>
-      <details><summary>Is USDC the only asset?<span>+</span></summary>
-        <p>No — the vault contract is token-generic (any SEP-41 token). A second vault instance runs on testnet EURC (still vault v2, labeled as such) and has settled a real EURC payment under policy (micro amount: testnet EURC liquidity is nearly empty, so only dust was obtainable without a captcha faucet). USDT0 is mainnet-only on Stellar, so it becomes available with a mainnet deploy of the same contract.</p></details>
-      <details><summary>How do I get my own vault?<span>+</span></summary>
-        <p>Connect Varial on testnet and press "Create my vault" in the owner console. It deploys a fresh Leash vault (v4) owned by your wallet, holding testnet USDC, from the already-uploaded contract code — one signature, no server account. The vault id is kept in your browser; deposit, policy, approval, revoke, and withdraw then run on your vault, not the shared demo.</p></details>
-      <details><summary>What is the approval threshold?<span>+</span></summary>
-        <p>An optional per-agent line: payments at or below it go through instantly, payments above it (still inside the caps) wait in the owner's approval inbox. The owner approves to pay or rejects to cancel; unanswered requests expire. It is the difference between "agent may spend" and "agent may spend, but ask me first for anything big".</p></details>
+      <details open><summary>What is Leash, in one sentence?<span>+</span></summary>
+        <p>Pocket money for a robot: you set how much it may spend and where, and automatic rules make sure it never spends more — even if someone tricks the robot.</p></details>
+      <details><summary>Is this real money?<span>+</span></summary>
+        <p>No. This page uses test money on the Stellar test network, so it is safe to try. The rules work exactly like they would with real money, but nothing here has real value.</p></details>
+      <details><summary>What is the demo box? Can I put money in it?<span>+</span></summary>
+        <p>The demo box belongs to the Leash team and shows live numbers at the top of this page. Anyone can look at it, but only its owner can change it — and putting your money in is blocked, because you could not take it back out. Press “Create my vault” in the owner console to get your own box that only you control.</p></details>
+      <details><summary>What if someone steals my robot's key?<span>+</span></summary>
+        <p>The thief gets the leash, not your wallet: the same spending limits and approved-shops list still apply, and you can stop the robot with one tap. The most they could take is bounded by the limits you set.</p></details>
+      <details><summary>Can one box serve several robots — or kids, or employees?<span>+</span></summary>
+        <p>Yes. Each robot (or child, or team member) gets their own limits in the same box. Stopping one never stops the others, and every payment shows who paid.</p></details>
+      <details><summary>What does “ask me first” mean?<span>+</span></summary>
+        <p>You can set a line: payments up to it go through by themselves, payments above it wait in your inbox until you say yes or no. Unanswered requests expire on their own.</p></details>
+      <details><summary>How do I get my own box?<span>+</span></summary>
+        <p>Install the free Varial wallet, switch it to Testnet, connect it above, and press “Create my vault”. One approval in your wallet creates a box owned by you. Then add test money and set your robot's rules.</p></details>
+      <details><summary>Can I try new limits before changing them?<span>+</span></summary>
+        <p>Yes — the “What if the limits were different?” tool replays recent real payments against limits you type in, so you can see what would have been refused. It changes nothing.</p></details>
       <details><summary>Where is the code?<span>+</span></summary>
-        <p>Open source (MIT): Soroban vault contract with unit tests, Node agent client, dual-rail merchant server, and this dashboard. One command runs the rogue-agent demo end to end.</p></details>
+        <p>Open source (MIT): the rule-keeper contract with tests, the robot client, the shop server, and this dashboard. Developers can also read the public data feeds listed under Guides.</p></details>
+      <details><summary>Advanced: how does a robot actually pay a shop?<span>+</span></summary>
+        <p>The shop returns an x402 payment challenge plus Leash terms. The robot settles by calling <span style="font-family:ui-monospace,monospace">vault.pay()</span>, then retries with the transaction hash. The shop verifies the vault's pay event on-chain — amount, merchant, freshness, single use — before serving. Normal wallets can also pay the demo shop through the stock x402 scheme. An MPP rail was explored and cancelled; it is not offered.</p></details>
+      <details><summary>Advanced: is USDC the only money it holds?<span>+</span></summary>
+        <p>No — the vault is token-generic (any SEP-41 token). A second demo vault runs on testnet EURC (still vault v2, labeled as such) and has settled a real EURC payment under policy. USDT0 is mainnet-only on Stellar, so it arrives with a mainnet deploy of the same contract.</p></details>
     </div>
   </div>
 </div></section>
@@ -776,6 +1090,7 @@
 </div></footer>
 
 <script src="/owner-core.js"></script>
+<script src="/phase9-core.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "—";
@@ -797,7 +1112,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // Safeguards marquee (duplicated for the loop)
-const rules = ["Per-agent policies","Per-tx cap","Daily cap","Approval inbox","Office hours UTC","Category caps","USD caps via oracle","Auto-freeze velocity","Multi-sig co-signers","Dead-man switch","Subscriptions","Escrow","Budget links","Merchant allowlist","Expiry","Instant revoke","On-chain events"];
+const rules = ["Max per purchase","Max per day","Ask-me-first inbox","Shopping hours","Approved shops only","Stop anytime","Auto-freeze if too fast","Dollar limits","Second approver","Backup plan","Regular payments","Held payments","One-time spending links","Trust scores","Refund requests","Every payment recorded"];
 $("marqueeTrack").innerHTML = [...rules, ...rules]
   .map((r, i) => `<span>${i % 2 ? `<b>${r}</b>` : r}</span><span class="dot">●</span>`).join("");
 
@@ -807,7 +1122,7 @@ async function refresh() {
   try {
     const res = await fetch("/api/state");
     if (!res.ok) throw new Error("state " + res.status);
-    const __s = await res.json(); renderState(__s); renderAnalytics(__s); renderStatus(__s); renderV4(__s);
+    const __s = await res.json(); renderState(__s); renderAnalytics(__s); renderStatus(__s); renderV4(__s); renderPhase9(__s);
   } catch (err) {
     $("policyStatus").textContent = "Chain read failed — retrying";
     $("readAt").textContent = "Could not read testnet just now; numbers stay blank rather than guessed.";
@@ -888,7 +1203,7 @@ function renderState(s) {
     renderInbox(s.pendingApprovals ?? [], "demo");
     updateVaultBanner();
 }
-window.__leashRenderState = (s) => { renderState(s); renderAnalytics(s); renderStatus(s); renderV4(s); };
+window.__leashRenderState = (s) => { renderState(s); renderAnalytics(s); renderStatus(s); renderV4(s); renderPhase9(s); };
 refresh();
 setInterval(refresh, 20000);
 
@@ -1053,24 +1368,27 @@ const activeOwner = () => activeContext === "mine" && myVault
 
 function updateVaultBanner() {
   const banner = $("vaultBanner");
+  $("ctxDemoBtn").textContent = "Demo box (shared)";
   $("ctxDemoBtn").setAttribute("aria-pressed", String(activeContext === "demo"));
   $("ctxMineBtn").setAttribute("aria-pressed", String(activeContext === "mine"));
   $("ctxMineBtn").disabled = !myVault;
-  $("ctxMineBtn").textContent = myVault ? "My vault " + short(myVault.contractId) : "My vault";
+  $("ctxMineBtn").textContent = myVault ? "My box " + short(myVault.contractId) : "My box";
   if (activeContext === "mine" && myVault) {
     banner.className = "vault-banner mine";
-    banner.innerHTML = `My vault <b>${short(myVault.contractId)}</b> (v4, yours) — owner ` +
-      `${short(myVault.owner)}. Deposit, policy, approval, revoke, and withdraw below act on ` +
-      `this vault. <a href="${explorerContract(myVault.contractId)}" target="_blank" rel="noreferrer">View on explorer</a>`;
+    banner.innerHTML = `This is <b>YOUR box</b> <b>${short(myVault.contractId)}</b> — only you ` +
+      `(${short(myVault.owner)}) control it. Adding money, saving rules, approvals, stopping ` +
+      `robots, and taking money back below all act on your box. ` +
+      `<a href="${explorerContract(myVault.contractId)}" target="_blank" rel="noreferrer">View on explorer</a>`;
     $("vaultContextLabel").textContent =
-      "Demo vault · v4 · live from testnet (your vault is in the owner console)";
+      liveState?.vaultVersion ? `Demo box · v${liveState.vaultVersion} · live test money (your box is in the owner console)` : "Demo box · live test money (your box is in the owner console)";
   } else {
     banner.className = "vault-banner";
     const isDemoOwner = walletAddress && liveState && walletAddress === liveState.owner;
     banner.textContent = isDemoOwner
-      ? "Demo vault (v4, shared): you are connected as its owner, so deposit, policy, approval, revoke, and withdraw work here."
-      : "Demo vault (v4, shared): anyone can look, but only its owner can deposit, set policy, approve, revoke, or withdraw. Visitor deposits are blocked — money sent to a shared demo vault could not be withdrawn by you. Create your own vault to run everything as its owner.";
-    $("vaultContextLabel").textContent = "Demo vault · v4 · agent allowances · live from testnet";
+      ? "Shared DEMO box: you are connected as its owner, so adding money, saving rules, approvals, stopping robots, and taking money back work here."
+      : "Shared DEMO box: anyone can look, but only its owner can change anything — and putting your money in is blocked, because you could not take it back out. Create your own box to run everything yourself.";
+    $("vaultContextLabel").textContent =
+      liveState?.vaultVersion ? `Demo box · v${liveState.vaultVersion} · robot allowances · live test money` : "Demo box · robot allowances · live test money";
   }
 }
 function setContext(ctx) {
@@ -1092,10 +1410,10 @@ function renderInbox(pending, source) {
   const owner = activeOwner();
   const isOwner = walletAddress && owner && walletAddress === owner;
   $("inboxNote").textContent =
-    (activeContext === "mine" ? "My vault: " : "Demo vault: ") +
-    "payments above an agent's approval threshold wait here. Only the vault owner can " +
-    "approve or reject; approving pays the merchant immediately (all caps re-checked on-chain)." +
-    (walletAddress && !isOwner ? " Your connected wallet is not this vault's owner, so approve/reject will be blocked before signing." : "");
+    (activeContext === "mine" ? "Your box: " : "Demo box: ") +
+    "payments bigger than a robot's “ask me first” line wait here. Only the box owner " +
+    "can say yes or no; saying yes pays the shop right away, with every rule checked again." +
+    (walletAddress && !isOwner ? " Your connected wallet is not this box's owner, so yes/no will be blocked before signing." : "");
   $("inboxList").innerHTML = pending.length
     ? pending.map((pay) => `
       <div class="inboxrow">
@@ -1108,7 +1426,7 @@ function renderInbox(pending, source) {
           <button class="pill danger small" data-pending-action="reject_payment" data-pending-id="${pay.id}">Reject</button>
         </span>
       </div>`).join("")
-    : `<div class="empty" style="padding:16px 0">No pending approvals on the ${activeContext === "mine" ? "My" : "Demo"} vault right now.</div>`;
+    : `<div class="empty" style="padding:16px 0">Nothing is waiting for your OK on the ${activeContext === "mine" ? "your" : "demo"} box right now.</div>`;
   document.querySelectorAll("[data-pending-action]").forEach((btn) =>
     btn.addEventListener("click", () =>
       ownerAction(btn.dataset.pendingAction, { pendingId: btn.dataset.pendingId })));
@@ -1171,6 +1489,8 @@ function wireChip(inputId, chipId) {
 wireChip("agentInput", "agentChip");
 wireChip("allowlistInput", "allowlistChip");
 wireChip("merchantInput", "merchantChip");
+if ($("toAgentInput")) wireChip("toAgentInput", "toAgentChip");
+if ($("roleAddressInput")) wireChip("roleAddressInput", "roleChip");
 
 // ---- Policy templates (values from templates/*.json, inlined) ----
 const TEMPLATES = {
@@ -1206,6 +1526,16 @@ $("csvBtn").addEventListener("click", () => {
 
 document.querySelectorAll("[data-action]").forEach(btn =>
   btn.addEventListener("click", async () => {
+    if (btn.dataset.action === "request_refund") {
+      let refHashHex = $("refundRefInput")?.value?.trim().toLowerCase() ?? "";
+      if (!refHashHex) {
+        const seed = $("agentInput").value + $("merchantInput").value +
+          $("refundAmountInput").value + Date.now();
+        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
+        refHashHex = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+      return ownerAction("request_refund", { refHashHex });
+    }
     if (btn.dataset.action === "create_budget_link") {
       const secret = "leash-" + [...crypto.getRandomValues(new Uint8Array(12))]
         .map(b => b.toString(16).padStart(2, "0")).join("");
@@ -1247,6 +1577,17 @@ let actionBusy = false;
 async function ownerAction(action, extra = {}) {
   if (actionBusy) return;
   const label = window.LeashOwnerCore?.ACTION_LABELS?.[action] ?? action;
+  // Plain first, technical second: v5 tools on a pre-v5 demo box get a
+  // clear explanation instead of a doomed signing prompt.
+  if (window.LeashOwnerCore?.V5_ACTIONS?.includes(action) &&
+      activeContext === "demo" && liveState && !liveState.v5Available &&
+      Number(liveState.vaultVersion ?? 0) < 5) {
+    status(label + " needs the newer vault (v5). The shared demo box still runs v" +
+      (liveState.vaultVersion ?? "?") + ", so this tool is not live there yet — " +
+      "nothing was signed. It switches on automatically when the demo box moves to v5, " +
+      "and it already works on a v5 box of your own.");
+    return;
+  }
   try {
     if (!walletAddress || !walletApi) { status("Connect Varial first."); return; }
     if (action !== "create_vault") {
@@ -1272,7 +1613,8 @@ async function ownerAction(action, extra = {}) {
       vault: activeVaultId(),
       walletAddress,
       ownerAddress: action === "create_vault" ? walletAddress : activeOwner(),
-      context: { isDemoVault: activeContext === "demo" },
+      context: { isDemoVault: activeContext === "demo",
+        callerRole: roleName(liveState?.roles?.[walletAddress]) },
       inputs: {
         amount: $("amountInput").value,
         perTxCap: $("perTxInput").value,
@@ -1304,7 +1646,24 @@ async function ownerAction(action, extra = {}) {
         amount: action === "create_subscription" ? $("subAmountInput")?.value
           : action === "escrow_hold" ? $("escrowAmountInput")?.value
           : action === "create_budget_link" ? $("linkAmountInput")?.value
+          : action === "pay_agent" ? $("payAgentAmountInput")?.value
+          : action === "request_refund" ? $("refundAmountInput")?.value
+          : action === "set_topup" ? $("topupAmountInput")?.value
+          : action === "approve_topup_allowance"
+            ? (Number(String($("topupMaxTotalInput")?.value ?? "0").replace(",", ".")) > 0
+              ? $("topupMaxTotalInput")?.value : $("topupAmountInput")?.value)
           : $("amountInput").value,
+        toAgent: $("toAgentInput")?.value,
+        maxTotal: $("topupMaxTotalInput")?.value,
+        spender: activeVaultId(),
+        expirationLedger: (liveState?.latestLedger ?? 0) + 120000,
+        refHashHex: extra.refHashHex,
+        version: extra.version ?? $("rollbackVersionInput")?.value,
+        roleAddress: $("roleAddressInput")?.value,
+        role: $("roleSelect")?.value,
+        score: action === "set_min_reputation"
+          ? $("minRepScoreInput")?.value : $("repScoreInput")?.value,
+        flagged: $("repFlaggedInput")?.checked,
       },
       onStatus: status,
       sign: async (xdr) => {
@@ -1349,14 +1708,68 @@ async function ownerAction(action, extra = {}) {
 updateVaultBanner();
 // ---- Phase 8: theme, i18n, PWA, analytics, bazaar, status, v4 lists ----
 const I18N = {
-  en: { menu:"Menu", ownerConsole:"Owner console", analyticsEyebrow:"Spend analytics · live from chain",
+  en: { menu:"Menu", ownerConsole:"Owner console",
+    heroEyebrow:"Pocket money for robots · test money, real rules",
+    heroSub:"Think of Leash as pocket money for a robot. You put money in a safe box and set simple rules — how much it may spend each time, how much per day, and which shops it may pay. The robot can shop on its own, but it can never break your rules, and you can stop it at any moment.",
+    heroCta1:"How it works", heroCta2:"See the live allowance",
+    howEyebrow:"How it works", howTitle:"Three simple steps.",
+    howLede:"No bank account, no card for the robot. Just a safe box of money and rules that are checked automatically, every single payment.",
+    step1Title:"You set the allowance",
+    step1Body:"You add money and choose the rules: the most the robot may spend in one purchase, the most per day, and which shops or services it may pay.",
+    step2Title:"The robot shops within the rules",
+    step2Body:"Your robot pays for what it needs by itself. If a payment breaks any rule — too big, over the daily limit, or a shop you did not approve — it is refused automatically. No money moves.",
+    step3Title:"You can stop it anytime",
+    step3Body:"One tap stops a robot instantly, and you can take your remaining money back whenever you like. Big payments can also wait for your OK first.",
+    analyticsEyebrow:"Spending charts · live test money",
     analyticsTitle:"Where the allowance goes.", analyticsLede:"Computed in your browser from the vault's real pay events and policies — no tracking, no invented numbers. The forecast is a simple runway estimate, labeled as such.",
-    bazaarEyebrow:"x402 Bazaar discovery", bazaarTitle:"Find paid APIs. Pay only allowlisted ones.",
-    statusEyebrow:"Status", statusTitle:"Live system status.", guidesEyebrow:"Integration guides", guidesTitle:"Build with Leash." },
-  id: { menu:"Menu", ownerConsole:"Konsol pemilik", analyticsEyebrow:"Analitik pengeluaran · langsung dari chain",
-    analyticsTitle:"Ke mana uang saku agent pergi.", analyticsLede:"Dihitung di browser kamu dari event pembayaran dan policy vault yang asli — tanpa pelacakan, tanpa angka karangan. Perkiraan runway bersifat sederhana dan dilabeli apa adanya.",
-    bazaarEyebrow:"Penemuan x402 Bazaar", bazaarTitle:"Temukan API berbayar. Bayar yang diizinkan saja.",
-    statusEyebrow:"Status", statusTitle:"Status sistem langsung.", guidesEyebrow:"Panduan integrasi", guidesTitle:"Bangun dengan Leash." },
+    bazaarEyebrow:"Shop directory", bazaarTitle:"Find services. Pay only approved ones.",
+    statusEyebrow:"Status", statusTitle:"Live system status.", guidesEyebrow:"Integration guides", guidesTitle:"Build with Leash.",
+    consoleEyebrow:"Owner console", consoleTitle:"Your money. Your rules.",
+    consoleLede:"Connect your Varial wallet, create your own safe box, add test money, and set each robot's limits. You approve big payments, stop a robot, or take money back — only you can, because only your wallet can sign. This page never sees your secret key.",
+    walletTitle:"Your wallet & safe box", connectBtn:"Connect Varial", createVaultBtn:"Create my vault",
+    agentLabel:"Robot address (rules apply to this robot only)",
+    allowlistLabel:"Approved shops (addresses, comma-separated)",
+    merchantCatLabel:"Shop label, e.g. “api” (for category budgets)",
+    rulesTitle:"Money & rules",
+    rulesBody:"Amounts are test dollars — decimals with , or . both work (0,10 = 0.10). Saving rules also switches a stopped robot back on; other robots are untouched. Payments bigger than your “ask me first” line wait for your OK below.",
+    amountLabel:"Amount to add or take back", capsLabel:"Max per purchase / max per day",
+    thresholdLabel:"“Ask me first” above this amount (0 or empty = never ask)",
+    hoursLabel:"Shopping hours only — robot may pay only inside this window (UTC)",
+    catCapsLabel:"Daily limit per shop label (optional, e.g. api · 1,00)",
+    expiryLabel:"Rules expire after", depositBtn:"Add money", setPolicyBtn:"Save rules",
+    revokeBtn:"Stop this robot", withdrawBtn:"Take money back",
+    inboxTitle:"Payments waiting for your OK" },
+  id: { menu:"Menu", ownerConsole:"Konsol pemilik",
+    heroEyebrow:"Uang saku untuk robot · uang tes, aturan sungguhan",
+    heroSub:"Anggap Leash seperti uang saku untuk robot. Kamu memasukkan uang ke kotak aman dan membuat aturan sederhana — berapa banyak boleh belanja sekali, berapa per hari, dan toko mana saja yang boleh dibayar. Robot bisa belanja sendiri, tapi tidak akan pernah bisa melanggar aturanmu, dan kamu bisa menghentikannya kapan saja.",
+    heroCta1:"Cara kerjanya", heroCta2:"Lihat uang saku langsung",
+    howEyebrow:"Cara kerjanya", howTitle:"Tiga langkah sederhana.",
+    howLede:"Tanpa rekening bank, tanpa kartu untuk robot. Cukup kotak uang yang aman dan aturan yang diperiksa otomatis di setiap pembayaran.",
+    step1Title:"Kamu menentukan uang sakunya",
+    step1Body:"Kamu memasukkan uang dan memilih aturannya: batas belanja sekali, batas belanja per hari, dan toko atau layanan mana saja yang boleh dibayar.",
+    step2Title:"Robot belanja sesuai aturan",
+    step2Body:"Robotmu membayar kebutuhannya sendiri. Kalau pembayaran melanggar aturan — terlalu besar, lewat batas harian, atau toko yang tidak kamu setujui — pembayaran ditolak otomatis. Uang tidak bergerak.",
+    step3Title:"Kamu bisa menghentikannya kapan saja",
+    step3Body:"Satu ketukan menghentikan robot seketika, dan sisa uang bisa kamu ambil kembali kapan pun. Pembayaran besar juga bisa menunggu persetujuanmu dulu.",
+    analyticsEyebrow:"Grafik pengeluaran · uang tes langsung",
+    analyticsTitle:"Ke mana uang saku pergi.", analyticsLede:"Dihitung di browser kamu dari pembayaran dan aturan kotak yang asli — tanpa pelacakan, tanpa angka karangan. Perkiraan sisa waktu bersifat sederhana dan dilabeli apa adanya.",
+    bazaarEyebrow:"Direktori toko", bazaarTitle:"Temukan layanan. Bayar yang disetujui saja.",
+    statusEyebrow:"Status", statusTitle:"Status sistem langsung.", guidesEyebrow:"Panduan integrasi", guidesTitle:"Bangun dengan Leash.",
+    consoleEyebrow:"Konsol pemilik", consoleTitle:"Uangmu. Aturanmu.",
+    consoleLede:"Hubungkan dompet Varial kamu, buat kotak amanmu sendiri, masukkan uang tes, dan atur batas tiap robot. Kamu menyetujui pembayaran besar, menghentikan robot, atau mengambil uang kembali — hanya kamu yang bisa, karena hanya dompetmu yang bisa menandatangani. Halaman ini tidak pernah melihat kunci rahasiamu.",
+    walletTitle:"Dompet & kotak amanmu", connectBtn:"Hubungkan Varial", createVaultBtn:"Buat kotakku",
+    agentLabel:"Alamat robot (aturan hanya untuk robot ini)",
+    allowlistLabel:"Toko yang disetujui (alamat, pisahkan dengan koma)",
+    merchantCatLabel:"Label toko, mis. “api” (untuk anggaran per kategori)",
+    rulesTitle:"Uang & aturan",
+    rulesBody:"Jumlah dalam dolar tes — desimal dengan , atau . sama-sama bisa (0,10 = 0.10). Menyimpan aturan juga menyalakan lagi robot yang dihentikan; robot lain tidak tersentuh. Pembayaran di atas batas “tanya saya dulu” menunggu persetujuanmu di bawah.",
+    amountLabel:"Jumlah yang ditambah atau diambil kembali", capsLabel:"Batas sekali belanja / batas belanja per hari",
+    thresholdLabel:"“Tanya saya dulu” di atas jumlah ini (0 atau kosong = tidak pernah bertanya)",
+    hoursLabel:"Hanya jam belanja — robot hanya boleh membayar di jam ini (UTC)",
+    catCapsLabel:"Batas harian per label toko (opsional, mis. api · 1,00)",
+    expiryLabel:"Aturan berlaku selama", depositBtn:"Tambah uang", setPolicyBtn:"Simpan aturan",
+    revokeBtn:"Cabut akses robot", withdrawBtn:"Ambil uang kembali",
+    inboxTitle:"Pembayaran yang menunggu persetujuanmu" },
 };
 let lang = "en";
 try { lang = localStorage.getItem("leash.lang") || "en"; } catch {}
@@ -1513,6 +1926,283 @@ async function loadBazaar() {
 }
 $("bazaarBtn")?.addEventListener("click", loadBazaar);
 loadBazaar();
+
+// ---- Phase 9: simulation, reports, reputation, human mode, voice, v5 ----
+function roleName(raw) {
+  if (!raw) return null;
+  if (typeof raw === "string") return raw;
+  if (Array.isArray(raw)) return String(raw[0] ?? "None");
+  if (typeof raw === "object") return Object.keys(raw)[0] ?? "None";
+  return null;
+}
+var prevVoiceState = null;
+var spokenKeys = new Set();
+var voiceMuted = false;
+function voiceEnabled() { return Boolean($("voiceToggle")?.checked); }
+function speak(text, force) {
+  if (!("speechSynthesis" in window)) {
+    if ($("voiceStatus")) $("voiceStatus").textContent = "Voice is not supported in this browser.";
+    return false;
+  }
+  if (voiceMuted) {
+    if ($("voiceStatus")) $("voiceStatus").textContent = "Voice alerts are muted.";
+    return false;
+  }
+  if (!force && !voiceEnabled()) return false;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang === "id" ? "id-ID" : "en-US";
+  window.speechSynthesis.speak(u);
+  if ($("voiceStatus")) $("voiceStatus").textContent = "Spoke: " + text;
+  return true;
+}
+try {
+  if ($("voiceToggle"))
+    $("voiceToggle").checked = localStorage.getItem("leash.voiceAlerts") === "1";
+} catch {}
+$("voiceToggle")?.addEventListener("change", () => {
+  try { localStorage.setItem("leash.voiceAlerts", voiceEnabled() ? "1" : "0"); } catch {}
+  $("voiceStatus").textContent = voiceEnabled()
+    ? "Voice alerts on. This device will speak when something needs you."
+    : "Voice alerts off.";
+  if (voiceEnabled()) speak("Leash voice alerts are on.", true);
+  if (!voiceEnabled() && "speechSynthesis" in window) window.speechSynthesis.cancel();
+});
+$("voiceTestBtn")?.addEventListener("click", () =>
+  speak("Leash test. Approval needed, a robot was frozen, or a budget is nearly used up — this is how it will sound.", true));
+$("voiceMuteBtn")?.addEventListener("click", () => {
+  voiceMuted = !voiceMuted;
+  $("voiceMuteBtn").textContent = voiceMuted ? "Unmute" : "Mute";
+  $("voiceMuteBtn").setAttribute("aria-pressed", String(voiceMuted));
+  if (voiceMuted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  $("voiceStatus").textContent = voiceMuted ? "Voice alerts muted." : "Voice alerts unmuted.";
+});
+function maybeVoiceAlerts(s) {
+  const events = window.LeashPhase9?.detectVoiceEvents(prevVoiceState, s) ?? [];
+  prevVoiceState = s;
+  if (!voiceEnabled() || voiceMuted) return;
+  for (const ev of events) {
+    if (spokenKeys.has(ev.key)) continue;
+    spokenKeys.add(ev.key);
+    speak(ev.text);
+  }
+}
+
+function renderReputation(s) {
+  const list = $("reputationList"), banner = $("reputationBanner"), note = $("reputationNote");
+  if (!list) return;
+  const min = Number(s.minReputation ?? 0) > 0 ? Number(s.minReputation) : null;
+  const merchants = [...new Set([
+    ...(s.agents ?? []).flatMap(a => a.policy?.allowlist ?? []),
+    ...(s.payments ?? []).map(p => p.merchant).filter(Boolean),
+    ...Object.keys(s.merchantReputation ?? {}),
+  ])];
+  const rows = merchants.map(m =>
+    window.LeashPhase9.normalizeReputation(m, s.merchantReputation?.[m] ?? null, min));
+  note.textContent = s.v5Available
+    ? "Scores are set by the box owner (0–100)" +
+      (min != null ? "; this box requires at least " + min + "." : "; no minimum is set.") +
+      " “No score yet” means the owner has not rated that shop."
+    : "Trust scores need the newer vault (v5). The demo box still runs v" +
+      (s.vaultVersion ?? "?") + ", so no scores are shown yet — shops below are the " +
+      "approved ones, without invented ratings.";
+  const warnings = rows.filter(r => r.warning);
+  banner.innerHTML = warnings.length
+    ? `<div class="warnbanner"><b>Warning:</b> ${warnings.map(r =>
+        escHtml(short(r.merchant) + " — " + r.warning)).join("<br/>")}</div>`
+    : (s.v5Available && rows.length
+      ? `<div class="okbanner">No flagged or low-trust shops right now.</div>` : "");
+  list.innerHTML = rows.length ? rows.map(r => `
+    <div class="v4row"><div><b>${short(r.merchant)}</b>
+      <div class="mono">${escHtml(s.merchantCategories?.[r.merchant] ?? "no label")} ·
+      ${r.score == null ? "no score yet" : "trust " + r.score + "/100"}${r.flagged ? " · FLAGGED" : ""}</div>
+      ${r.warning ? `<div style="color:#8a103f">${escHtml(r.warning)}</div>` : ""}</div>
+      <span class="flag ${r.level === "ok" ? "ok" : ""}">${
+        r.level === "flagged" ? "Flagged" : r.level === "low" ? "Low trust" :
+        r.level === "ok" ? "Trusted" : "Unrated"}</span></div>`).join("")
+    : `<div class="empty" style="padding:16px 0">No shops known yet.</div>`;
+}
+
+function renderV5(s) {
+  const note = $("v5Note"); if (!note) return;
+  note.innerHTML = s.v5Available
+    ? `<b>Live on this demo box (v${s.vaultVersion ?? 5}).</b> Lists below are read from chain.`
+    : `<b>Not live on the demo box yet</b> (it still runs v${s.vaultVersion ?? "?"}).
+       These tools switch on automatically when the demo box moves to v5, and they
+       already work on a v5 box of your own. Buttons explain instead of failing.`;
+  const row = (title, meta, buttons = "") =>
+    `<div class="v4row"><div><b>${escHtml(title)}</b><div class="mono">${escHtml(meta)}</div></div>` +
+    `<div class="btnrow" style="margin:0">${buttons}</div></div>`;
+  // top-up
+  const t = s.topupConfig;
+  $("topupList").innerHTML = t
+    ? row(`Top-up plan ${t.enabled ? "on" : "off"} · $${(Number(BigInt(t.amount ?? 0)) / 1e7).toFixed(2)}`,
+        `every ${t.interval_secs}s · next ${new Date(Number(t.next_due) * 1000).toLocaleString()} · ` +
+        `pulled $${(Number(BigInt(t.spent_total ?? 0)) / 1e7).toFixed(2)}` +
+        (BigInt(t.max_total ?? 0) > 0n
+          ? ` of $${(Number(BigInt(t.max_total)) / 1e7).toFixed(2)} max` : " · no max"))
+    : "";
+  // policy history (all agents)
+  let hist = "";
+  for (const [agent, versions] of Object.entries(s.policyVersions ?? {}))
+    for (const v of versions ?? [])
+      hist += row(`Rules v${v.version} · ${short(agent)}`,
+        `saved ${new Date(Number(v.saved_at) * 1000).toLocaleString()} · max/purchase $${(Number(BigInt(v.policy?.per_tx_cap ?? 0)) / 1e7).toFixed(2)} · max/day $${(Number(BigInt(v.policy?.daily_cap ?? 0)) / 1e7).toFixed(2)}`,
+        `<button class="pill outline-dark small" data-rollback-agent="${agent}" data-rollback-version="${v.version}">Restore</button>`);
+  $("policyHistoryList").innerHTML = hist ||
+    `<div class="empty" style="padding:16px 0">${s.v5Available
+      ? "No earlier versions of the rules yet — saving new rules keeps the old ones here."
+      : "Rule history appears with vault v5."}</div>`;
+  $("policyHistoryList").querySelectorAll("[data-rollback-agent]").forEach(b =>
+    b.addEventListener("click", () => {
+      $("agentInput").value = b.dataset.rollbackAgent;
+      $("rollbackVersionInput").value = b.dataset.rollbackVersion;
+      ownerAction("rollback_policy", { version: b.dataset.rollbackVersion });
+    }));
+  // team roles
+  const team = Array.isArray(s.teamRoles) ? s.teamRoles : [];
+  $("rolesList").innerHTML = team.length
+    ? team.map(([addr, role]) => row(`${short(addr)} · ${roleName(role) ?? "None"}`,
+        roleName(role) === "Admin" ? "can help manage (e.g. restore rules)"
+          : "read-only — no power to spend or change rules")).join("")
+    : (s.v5Available ? `<div class="empty" style="padding:16px 0">No team members yet. The owner is always in charge.</div>` : "");
+  // refunds
+  const refunds = s.refundRequests ?? [];
+  $("refundList").innerHTML = refunds.length ? refunds.map(r => `
+    <div class="v4row"><div><b>Refund #${r.id} · $${Number(r.amountUsdc ?? 0).toFixed(2)}</b>
+      <div class="mono">robot ${short(r.agent)} · shop ${short(r.merchant)} · asked by ${short(r.requester)} · ${escHtml(r.status)}</div></div>
+      <div class="btnrow" style="margin:0">
+        <button class="pill dark small" data-refund-action="approve_refund" data-refund-id="${r.id}" data-refund-merchant="${r.merchant}">Shop approves</button>
+        <button class="pill danger small" data-refund-action="reject_refund" data-refund-id="${r.id}" data-refund-merchant="${r.merchant}">Shop rejects</button>
+        <button class="pill outline-dark small" data-refund-action="cancel_refund" data-refund-id="${r.id}">Cancel request</button>
+      </div></div>`).join("")
+    : `<div class="empty" style="padding:16px 0">${s.v5Available
+      ? "No refund requests waiting." : "Refund requests appear with vault v5."}</div>`;
+  $("refundList").querySelectorAll("[data-refund-action]").forEach(b =>
+    b.addEventListener("click", () => {
+      const action = b.dataset.refundAction;
+      if ((action === "approve_refund" || action === "reject_refund") &&
+          walletAddress && b.dataset.refundMerchant &&
+          walletAddress !== b.dataset.refundMerchant) {
+        status("Only the shop (" + short(b.dataset.refundMerchant) +
+          ") can approve or reject this refund — the owner cannot force it. " +
+          "Connect the shop's wallet in Varial to sign.");
+        return;
+      }
+      ownerAction(action, { id: b.dataset.refundId });
+    }));
+}
+
+function renderPhase9(s) {
+  if (!s) return;
+  maybeVoiceAlerts(s);
+  const simAgent = $("simAgent");
+  if (simAgent) {
+    const current = simAgent.value;
+    simAgent.innerHTML = `<option value="all">All robots (each with its own daily count)</option>` +
+      (s.agents ?? []).map((a, i) =>
+        `<option value="${a.address}">${agentLabel(i)} · ${short(a.address)}</option>`).join("");
+    if ([...simAgent.options].some(o => o.value === current)) simAgent.value = current;
+  }
+  const month = $("reportMonth");
+  if (month && !month.value) month.value = new Date().toISOString().slice(0, 7);
+  renderReputation(s);
+  renderV5(s);
+}
+window.__leashRenderPhase9 = renderPhase9;
+
+// ---- simulation ----
+$("simRunBtn")?.addEventListener("click", () => {
+  const box = $("simResult");
+  try {
+    if (!liveState) throw new Error("Live payments are still loading — wait a few seconds and try again.");
+    const core = window.LeashOwnerCore;
+    const perTx = core.parseAmountToStroops($("simPerTx").value, "Max per purchase");
+    const daily = core.parseAmountToStroops($("simDaily").value, "Max per day");
+    if (perTx > daily)
+      throw new Error("Max per purchase cannot be higher than max per day.");
+    const hours = $("simHoursEnabled").checked;
+    const startHour = Number($("simStartHour").value), endHour = Number($("simEndHour").value);
+    if (hours && (!Number.isInteger(startHour) || startHour < 0 || startHour > 23 ||
+                  !Number.isInteger(endHour) || endHour < 0 || endHour > 23 || startHour === endHour))
+      throw new Error("Shopping hours must be whole UTC hours 0–23, with different start and end.");
+    const sim = window.LeashPhase9.simulatePolicy(liveState.payments ?? [], {
+      perTxStroops: perTx, dailyStroops: daily, hoursEnabled: hours,
+      startHour, endHour, agent: $("simAgent").value,
+    });
+    const labelByAddress = new Map((liveState.agents ?? []).map((a, i) => [a.address, agentLabel(i)]));
+    box.innerHTML = `
+      <div class="simcounts">
+        <div class="simcount" style="background:var(--mint)"><div class="label">Would go through</div>
+          <div class="value">${sim.pass}</div><div>$${Number(sim.passUsdc).toFixed(2)} of $${Number(sim.passUsdc) + Number(sim.rejectUsdc) > 0 ? (Number(sim.passUsdc) + Number(sim.rejectUsdc)).toFixed(2) : "0.00"}</div></div>
+        <div class="simcount" style="background:var(--pink)"><div class="label">Would be refused</div>
+          <div class="value">${sim.reject}</div><div>$${Number(sim.rejectUsdc).toFixed(2)} stopped</div></div>
+      </div>
+      <p style="margin-top:16px">${escHtml(sim.windowNote)}</p>
+      <div class="v4list">${sim.results.length ? sim.results.map(r => `
+        <div class="v4row"><div><b>$${Number(r.amountUsdc).toFixed(2)}</b> · ${escHtml(labelByAddress.get(r.agent) ?? short(r.agent))}
+          <div class="mono">${r.closedAt ? new Date(r.closedAt).toLocaleString() : ""} · shop ${short(r.merchant)} · ${escHtml(r.reason)}</div></div>
+          <span class="flag ${r.verdict === "pass" ? "ok" : ""}">${r.verdict === "pass" ? "Would pass" : "Would refuse"}</span></div>`).join("")
+        : `<div class="empty" style="padding:16px 0">No recent payments to replay for that choice.</div>`}</div>`;
+  } catch (err) {
+    box.innerHTML = `<p><b>Could not run that try-out:</b> ${escHtml(errMsg(err))}</p>`;
+  }
+});
+
+// ---- monthly report downloads ----
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
+function currentReport() {
+  if (!liveState) throw new Error("Live payments are still loading — wait a few seconds and try again.");
+  return window.LeashPhase9.buildMonthlyReport(liveState.payments ?? [], {
+    month: $("reportMonth").value,
+    merchantCategories: liveState.merchantCategories ?? {},
+    vault: liveState.vault, network: liveState.network,
+  });
+}
+$("reportCsvBtn")?.addEventListener("click", () => {
+  try {
+    const r = currentReport();
+    download(`leash-report-${r.period}.csv`, window.LeashPhase9.reportToCsv(r), "text/csv");
+    $("reportNote").textContent = `CSV saved: ${r.paymentCount} payment(s), $${Number(r.totalUsdc).toFixed(2)} total in ${r.period} (recent window only).`;
+  } catch (err) { $("reportNote").textContent = errMsg(err); }
+});
+$("reportJsonBtn")?.addEventListener("click", () => {
+  try {
+    const r = currentReport();
+    download(`leash-report-${r.period}.json`, JSON.stringify(r, null, 2), "application/json");
+    $("reportNote").textContent = `JSON summary saved: ${r.paymentCount} payment(s), $${Number(r.totalUsdc).toFixed(2)} total in ${r.period}, with totals by robot/shop/category and the not-tax-advice note.`;
+  } catch (err) { $("reportNote").textContent = errMsg(err); }
+});
+
+// ---- human allowance presets (same policy engine) ----
+const HUMAN_PRESETS = {
+  "kid-small": { label: "Kid · $7/week", perTx: "1,00", daily: "1,00", threshold: "0,50", expiry: "30",
+    note: "About $1 a day, never more than $1 at once, and anything over $0.50 asks you first." },
+  "kid-standard": { label: "Kid · $35/week", perTx: "5,00", daily: "5,00", threshold: "2,00", expiry: "30",
+    note: "About $5 a day, never more than $5 at once, and anything over $2 asks you first." },
+  "employee": { label: "Employee · $140/week", perTx: "20,00", daily: "20,00", threshold: "10,00", expiry: "30",
+    note: "About $20 a day for approved tools, with purchases over $10 waiting for your OK." },
+  "team": { label: "Team petty cash · $350/week", perTx: "50,00", daily: "50,00", threshold: "25,00", expiry: "90",
+    note: "About $50 a day of petty cash, with purchases over $25 waiting for your OK." },
+};
+document.querySelectorAll("[data-human]").forEach(btn =>
+  btn.addEventListener("click", () => {
+    const t = HUMAN_PRESETS[btn.dataset.human];
+    $("perTxInput").value = t.perTx;
+    $("dailyInput").value = t.daily;
+    $("thresholdInput").value = t.threshold;
+    $("expiryDaysInput").value = t.expiry;
+    $("humanNote").textContent = t.label + " filled into the owner console below. " + t.note +
+      " Put the person's address and approved shops in, connect Varial, then Save rules.";
+    status(t.label + " preset applied: max per purchase " + t.perTx + ", max per day " +
+      t.daily + " test dollars. Check the person + approved shops, then Save rules.");
+    document.getElementById("console").scrollIntoView({ behavior: "smooth" });
+  }));
+
 
 </script>
 </body>
