@@ -1,29 +1,46 @@
 // Leash dashboard server: static landing/app + live testnet state API.
 // Read-only chain access (no secrets). Owner actions happen in the
-// browser via Freighter signing; this server never holds keys.
+// browser via Varial (formerly Freighter) signing; this server never holds keys.
 //
 //   node dashboard/server.mjs        # http://localhost:4022
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
-import { getVaultState, getRecentPayEvents } from "../shared/chain.mjs";
+import { getVaultState, getRecentPayEvents, simulateRead, policyView, fmtUsdc } from "../shared/chain.mjs";
+
+const EURC_VAULT = "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD";
+const EURC_TOKEN = "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ";
 
 const PORT = process.env.DASHBOARD_PORT ?? 4022;
 const deployment = JSON.parse(
   readFileSync(new URL("../deployment.json", import.meta.url), "utf8"),
 );
 const VAULT = process.env.VAULT_CONTRACT_ID ?? deployment.vaultContractId;
-const AGENT =
-  process.env.AGENT_ADDRESS ?? "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M";
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 
 let cache = { at: 0, body: null };
 async function state() {
   if (Date.now() - cache.at < 8_000 && cache.body) return cache.body;
-  const [vault, payments] = await Promise.all([
-    getVaultState(VAULT, AGENT, deployment.owner),
+  const [vault, payments, eurcVault] = await Promise.all([
+    getVaultState(VAULT, deployment.owner),
     getRecentPayEvents(VAULT, 10),
+    (async () => {
+      try {
+        const [balance, allPolicies] = await Promise.all([
+          simulateRead(EURC_VAULT, "balance", [], deployment.owner),
+          simulateRead(EURC_VAULT, "get_all_policies", [], deployment.owner),
+        ]);
+        return {
+          asset: "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO",
+          token: EURC_TOKEN, vault: EURC_VAULT,
+          balanceStroops: balance.toString(), balanceEurc: fmtUsdc(balance),
+          agents: (allPolicies ?? []).map(([address, policy]) => ({ address, policy: policyView(policy) })),
+        };
+      } catch (err) {
+        return { vault: EURC_VAULT, token: EURC_TOKEN, error: String(err?.message ?? err) };
+      }
+    })(),
   ]);
-  cache = { at: Date.now(), body: { ...vault, payments } };
+  cache = { at: Date.now(), body: { ...vault, payments, eurcVault } };
   return cache.body;
 }
 

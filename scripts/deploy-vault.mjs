@@ -1,7 +1,7 @@
 // Deploy Leash vault to Stellar testnet via Soroban RPC.
 // (stellar-cli cannot reach the network through this VM's proxy, so
 // deployment uses @stellar/stellar-sdk directly.)
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { loadKeypair, rpc, NETWORK_PASSPHRASE, USDC_CONTRACT } from "./lib.mjs";
 
@@ -60,18 +60,33 @@ const contractId = StellarSdk.Address.fromScVal(create.result.returnValue).toStr
 console.log("create tx:", create.hash);
 console.log("vault contract:", contractId);
 
+// Preserve the previous deployment for the record (rollback / history).
+const deploymentPath = new URL("../deployment.json", import.meta.url);
+const previous = existsSync(deploymentPath)
+  ? JSON.parse(readFileSync(deploymentPath, "utf8"))
+  : null;
+const publicKeyOf = (name) => {
+  try { return loadKeypair(name).publicKey(); } catch { return null; }
+};
+
 writeFileSync(
-  new URL("../deployment.json", import.meta.url),
+  deploymentPath,
   JSON.stringify(
     {
       network: "stellar:testnet",
+      version: 2,
       vaultContractId: contractId,
       wasmHash: Buffer.from(wasmHash).toString("hex"),
       uploadTx: upload.hash,
       createTx: create.hash,
       owner: owner.publicKey(),
+      agents: { agentA: publicKeyOf("agent"), agentB: publicKeyOf("agent-b") },
+      merchant: publicKeyOf("merchant"),
       token: USDC_CONTRACT,
       deployedAt: new Date().toISOString(),
+      ...(previous?.vaultContractId && previous.vaultContractId !== contractId
+        ? { previousVault: previous.vaultContractId }
+        : {}),
     },
     null,
     2,

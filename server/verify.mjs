@@ -7,10 +7,14 @@
 //  - tx emitted the configured vault's `pay` event
 //  - event merchant is exactly this merchant
 //  - event amount is exactly the price (no under/over-payment games)
+//  - if the merchant configured an accepted-agents list, the paying
+//    agent (pay event topic) is on it; by default any agent of the
+//    vault is accepted — the vault policy is the spending gate, and
+//    the accepted agent is reported back to the caller either way
 // The hash is marked redeemed only after every check passes.
 import * as StellarSdk from "@stellar/stellar-sdk";
 
-export function createVerifier({ rpc, vault, merchant, priceStroops, replayStore, maxAgeSecs = 600, now = () => Date.now() }) {
+export function createVerifier({ rpc, vault, merchant, priceStroops, replayStore, maxAgeSecs = 600, now = () => Date.now(), allowedAgents = null }) {
   return async function verifyLeashPayment(txHash) {
     if (!vault) return { ok: false, reason: "vault not configured" };
     if (!/^[0-9a-f]{64}$/.test(txHash ?? ""))
@@ -47,6 +51,8 @@ export function createVerifier({ rpc, vault, merchant, priceStroops, replayStore
       if (eventMerchant !== merchant) return { ok: false, reason: "wrong merchant" };
       if (amount !== BigInt(priceStroops))
         return { ok: false, reason: "amount does not equal price" };
+      if (allowedAgents && !allowedAgents.includes(agent))
+        return { ok: false, reason: "agent not accepted by merchant" };
       replayStore.add(txHash);
       return { ok: true, agent, amount: amount.toString() };
     }

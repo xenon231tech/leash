@@ -1,0 +1,17 @@
+{
+  "name": "@leash/mpp",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Leash merchant MPP charge rail (isolated: @stellar/mpp requires stellar-sdk 15, Leash core uses SDK 17)",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@stellar/mpp": "0.7.1",
+    "@stellar/stellar-sdk": "15.1.0",
+    "express": "^5.3.0",
+    "mppx": "0.6.31",
+    "viem": "2.51.0"
+  }
+}

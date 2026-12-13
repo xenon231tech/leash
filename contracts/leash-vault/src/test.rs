@@ -14,6 +14,7 @@ struct Setup {
     token: TokenClient<'static>,
     owner: Address,
     agent: Address,
+    agent_b: Address,
     merchant: Address,
     stranger: Address,
 }
@@ -25,6 +26,7 @@ fn setup() -> Setup {
 
     let owner = Address::generate(&env);
     let agent = Address::generate(&env);
+    let agent_b = Address::generate(&env);
     let merchant = Address::generate(&env);
     let stranger = Address::generate(&env);
 
@@ -45,6 +47,7 @@ fn setup() -> Setup {
         token,
         owner,
         agent,
+        agent_b,
         merchant,
         stranger,
     }
@@ -215,4 +218,171 @@ fn pay_event_wire_format() {
             ),
         ]
     );
+}
+
+// ---- Multi-agent (v2): one vault, many agents, isolated policies ----
+
+fn set_policy_for(
+    s: &Setup,
+    agent: &Address,
+    per_tx_cap: i128,
+    daily_cap: i128,
+    expiry: u64,
+    allowlist: &[Address],
+) {
+    let mut list = Vec::new(&s.env);
+    for a in allowlist {
+        list.push_back(a.clone());
+    }
+    s.vault
+        .set_policy(agent, &per_tx_cap, &daily_cap, &expiry, &list);
+}
+
+/// Fund vault with 50 USDC; agent A: 1/tx, 2/day. Agent B: 0.5/tx, 0.5/day.
+fn funded_with_two_agents(s: &Setup) {
+    s.vault.deposit(&s.owner, &(50 * USDC));
+    set_policy_for(s, &s.agent, USDC, 2 * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    set_policy_for(
+        s,
+        &s.agent_b,
+        USDC / 2,
+        USDC / 2,
+        NOW + 3 * DAY_SECS,
+        &[s.merchant.clone()],
+    );
+}
+
+#[test]
+fn two_agents_caps_are_independent() {
+    let s = setup();
+    funded_with_two_agents(&s);
+
+    // 1 USDC is inside A's per-tx cap but over B's.
+    let res = s.vault.try_pay(&s.agent_b, &s.merchant, &USDC);
+    assert_eq!(res, Err(Ok(Error::PerTxCapExceeded)));
+    s.vault.pay(&s.agent, &s.merchant, &USDC);
+
+    // B exhausts its own 0.5 daily cap; A is unaffected.
+    s.vault.pay(&s.agent_b, &s.merchant, &(USDC / 2));
+    let res = s.vault.try_pay(&s.agent_b, &s.merchant, &1);
+    assert_eq!(res, Err(Ok(Error::DailyCapExceeded)));
+    s.vault.pay(&s.agent, &s.merchant, &USDC);
+
+    assert_eq!(s.vault.get_policy(&s.agent).unwrap().spent_today, 2 * USDC);
+    assert_eq!(s.vault.get_policy(&s.agent_b).unwrap().spent_today, USDC / 2);
+    assert_eq!(s.token.balance(&s.merchant), 2 * USDC + USDC / 2);
+}
+
+#[test]
+fn revoke_one_agent_other_still_pays() {
+    let s = setup();
+    funded_with_two_agents(&s);
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 2));
+    s.vault.pay(&s.agent_b, &s.merchant, &(USDC / 2));
+
+    s.vault.revoke(&s.agent);
+    let res = s.vault.try_pay(&s.agent, &s.merchant, &(USDC / 2));
+    assert_eq!(res, Err(Ok(Error::Revoked)));
+
+    // B's policy is untouched: not revoked, counter preserved.
+    // (B's daily cap is 0.5 and already spent, so re-policy B with a
+    // bigger daily cap to prove payment still works post-revoke-of-A.)
+    assert!(!s.vault.get_policy(&s.agent_b).unwrap().revoked);
+    set_policy_for(&s, &s.agent_b, USDC / 2, 2 * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    s.vault.pay(&s.agent_b, &s.merchant, &(USDC / 2));
+    assert_eq!(s.token.balance(&s.merchant), USDC + USDC / 2);
+
+    // Reinstating A does not disturb B either.
+    set_policy_for(&s, &s.agent, USDC, 2 * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 2));
+    assert_eq!(s.vault.get_policy(&s.agent_b).unwrap().spent_today, USDC / 2);
+}
+
+#[test]
+fn unknown_agent_rejected() {
+    let s = setup();
+    funded_with_two_agents(&s);
+    // Stranger was never given a policy on this vault.
+    let res = s.vault.try_pay(&s.stranger, &s.merchant, &(USDC / 2));
+    assert_eq!(res, Err(Ok(Error::NoPolicy)));
+    let res = s.vault.try_revoke(&s.stranger);
+    assert_eq!(res, Err(Ok(Error::NoPolicy)));
+    assert_eq!(s.vault.get_policy(&s.stranger), None);
+    assert!(!s.vault.get_agents().contains(&s.stranger));
+}
+
+#[test]
+fn per_agent_daily_rollover() {
+    let s = setup();
+    s.vault.deposit(&s.owner, &(50 * USDC));
+    set_policy_for(&s, &s.agent, USDC, 2 * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    set_policy_for(&s, &s.agent_b, USDC, USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+
+    // Day 0: both exhaust their own daily caps.
+    s.vault.pay(&s.agent, &s.merchant, &USDC);
+    s.vault.pay(&s.agent, &s.merchant, &USDC);
+    s.vault.pay(&s.agent_b, &s.merchant, &USDC);
+    assert_eq!(
+        s.vault.try_pay(&s.agent, &s.merchant, &1),
+        Err(Ok(Error::DailyCapExceeded))
+    );
+    assert_eq!(
+        s.vault.try_pay(&s.agent_b, &s.merchant, &1),
+        Err(Ok(Error::DailyCapExceeded))
+    );
+
+    // Next UTC day: A's counter rolls on A's next payment...
+    s.env
+        .ledger()
+        .with_mut(|li| li.timestamp = NOW + DAY_SECS);
+    s.vault.pay(&s.agent, &s.merchant, &USDC);
+    assert_eq!(s.vault.get_policy(&s.agent).unwrap().spent_today, USDC);
+    // ...while B's stored counter still shows yesterday until B pays,
+    // then it resets to just today's payment (not 2 USDC).
+    assert_eq!(s.vault.get_policy(&s.agent_b).unwrap().spent_today, USDC);
+    s.vault.pay(&s.agent_b, &s.merchant, &USDC);
+    let b = s.vault.get_policy(&s.agent_b).unwrap();
+    assert_eq!(b.spent_today, USDC);
+    assert_eq!(b.day_bucket, (NOW + DAY_SECS) / DAY_SECS);
+}
+
+#[test]
+fn agents_registry_lists_each_agent_once() {
+    let s = setup();
+    funded_with_two_agents(&s);
+    // Replacing A's policy must not duplicate A in the registry.
+    set_policy_for(&s, &s.agent, 3 * USDC, 4 * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+
+    assert_eq!(
+        s.vault.get_agents(),
+        Vec::from_array(&s.env, [s.agent.clone(), s.agent_b.clone()])
+    );
+    let all = s.vault.get_all_policies();
+    assert_eq!(all.len(), 2);
+    assert_eq!(all.get(0).unwrap().0, s.agent);
+    assert_eq!(all.get(0).unwrap().1.per_tx_cap, 3 * USDC);
+    assert_eq!(all.get(1).unwrap().0, s.agent_b);
+    assert_eq!(all.get(1).unwrap().1.per_tx_cap, USDC / 2);
+}
+
+#[test]
+fn allowlist_is_per_agent() {
+    let s = setup();
+    s.vault.deposit(&s.owner, &(50 * USDC));
+    // A may pay the merchant; B may only pay the stranger.
+    set_policy_for(&s, &s.agent, USDC, 2 * USDC, NOW + 3 * DAY_SECS, &[s.merchant.clone()]);
+    set_policy_for(&s, &s.agent_b, USDC, 2 * USDC, NOW + 3 * DAY_SECS, &[s.stranger.clone()]);
+
+    assert_eq!(
+        s.vault.try_pay(&s.agent_b, &s.merchant, &(USDC / 2)),
+        Err(Ok(Error::MerchantNotAllowed))
+    );
+    assert_eq!(
+        s.vault.try_pay(&s.agent, &s.stranger, &(USDC / 2)),
+        Err(Ok(Error::MerchantNotAllowed))
+    );
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 2));
+    s.vault.pay(&s.agent_b, &s.stranger, &(USDC / 2));
+    assert_eq!(s.token.balance(&s.merchant), USDC / 2);
+    assert_eq!(s.token.balance(&s.stranger), USDC / 2);
 }

@@ -7,7 +7,7 @@ export const ERROR_NAMES = {
   1: "AlreadyInitialized", 2: "NotInitialized", 3: "InvalidAmount",
   4: "NoPolicy", 5: "Revoked", 6: "Expired", 7: "PerTxCapExceeded",
   8: "DailyCapExceeded", 9: "MerchantNotAllowed",
-  10: "InsufficientBalance", 11: "InvalidPolicy",
+  10: "InsufficientBalance", 11: "InvalidPolicy", 12: "TooManyAgents",
 };
 
 export function parseContractError(text) {
@@ -94,4 +94,13 @@ export async function simulateVault(keypair, vaultId, method, args) {
 
 export const payArgs = (agent, merchant, stroops) => [
   addrScVal(agent), addrScVal(merchant), i128ScVal(stroops),
+];
+
+/** Args for owner set_policy(agent, perTxCap, dailyCap, expiry, allowlist). */
+export const setPolicyArgs = (agent, perTxStroops, dailyStroops, expirySecs, allowlist) => [
+  addrScVal(agent),
+  i128ScVal(perTxStroops),
+  i128ScVal(dailyStroops),
+  StellarSdk.nativeToScVal(BigInt(expirySecs), { type: "u64" }),
+  StellarSdk.xdr.ScVal.scvVec(allowlist.map(addrScVal)),
 ];

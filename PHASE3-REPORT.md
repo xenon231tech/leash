@@ -49,3 +49,5 @@ Testnet only; no secrets in repo or deployment (scan below).
   30 Dec 2026 03:00 WIB).
 - Stock x402 facilitator rail still unproven for our server
   (phase-1 timeouts); Leash rail does not depend on it.
+
+- Push commit: `5be4d40847b7ed5fec5a495bed2d7d4947b9f838` (verified via list_commits + README read-back; this line added locally after push, remote report differs only by it).

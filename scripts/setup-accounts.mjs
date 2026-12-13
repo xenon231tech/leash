@@ -1,6 +1,10 @@
-// One-time testnet setup: USDC trustlines for owner/agent/merchant,
-// then acquire testnet USDC via a self path payment (XLM -> USDC).
+// One-time testnet setup for the Leash identities (owner, agent,
+// agent-b, merchant): friendbot-fund any missing account, add USDC
+// trustlines, then acquire testnet USDC via a self path payment
+// (XLM -> USDC) up to each target. Agents spend from the vault, so
+// agent-b needs only XLM for fees (target 0 USDC).
 // Idempotent-ish: safe to re-run; trustline op is a no-op if present.
+// Secret keys live in ~/.config/stellar-allowance/<name>.secret (600).
 import * as StellarSdk from "@stellar/stellar-sdk";
 import {
   loadKeypair,
@@ -10,16 +14,24 @@ import {
   USDC_CONTRACT,
 } from "./lib.mjs";
 
-const TARGET_USDC = { owner: "100", agent: "5", merchant: "1" };
+const TARGET_USDC = { owner: "100", agent: "5", "agent-b": "0", merchant: "1" };
 
 console.log("USDC contract:", USDC_CONTRACT);
 
-for (const name of ["owner", "agent", "merchant"]) {
+for (const name of ["owner", "agent", "agent-b", "merchant"]) {
   const kp = loadKeypair(name);
   const addr = kp.publicKey();
   console.log(`\n${name}: ${addr}`);
 
-  const before = await balances(addr);
+  let before;
+  try {
+    before = await balances(addr);
+  } catch {
+    console.log("  account not found, funding via friendbot…");
+    const res = await fetch(`https://friendbot.stellar.org?addr=${addr}`);
+    if (!res.ok) throw new Error(`friendbot failed for ${name}: HTTP ${res.status}`);
+    before = await balances(addr);
+  }
   console.log("  before:", JSON.stringify(before));
   const hasTrustline = before.some((b) => b.asset.startsWith("USDC:"));
   const usdcBal = parseFloat(

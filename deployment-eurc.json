@@ -1,0 +1,29 @@
+{
+  "network": "stellar:testnet",
+  "asset": "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO",
+  "token": "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ",
+  "ownerTrustlineTx": "4ffd07a02448901f3100881bf18e82a5438eb1e0aca5646d38cb930148c8e482",
+  "merchantTrustlineTx": "214447bcbfd5dd3566bc00a3247ca64e71c0bc62a735f75f2fd5ded5ea1a95c0",
+  "acquireTx": "b1304c6e6bb5b03062af2db4fa13a1983b288e28f883d6f552f9a59ae8caca5d",
+  "acquireNote": "8000 testnet XLM -> EURC via XLM/USDC/EURC path payment (USDC/EURC pool nearly empty; micro amount only)",
+  "createTx": "17784f97f968dd7329d231cf825b69867be49e6952aafa85bcb2660d6e92dfda",
+  "vaultContractId": "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD",
+  "owner": "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV",
+  "agent": "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M",
+  "merchant": "GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD",
+  "depositTx": "7ec581e6782b7507997c9705ac27b8eba43fe3c9a68bc4b66b9333757e0a209b",
+  "depositStroops": "12000",
+  "policyTx": "58bc775dafb8737da9614af85ef2b5f17df3b1d16bea9ef9c99ebea841862b40",
+  "policy": {
+    "perTxStroops": "5000",
+    "dailyStroops": "10000",
+    "expiry": 1797737291
+  },
+  "overCapRejected": "PerTxCapExceeded (simulation)",
+  "payTx": "8b0954a2677256feba4df3d24504d7171d10bb9709e179053a7b59fc22dd8a07",
+  "payStroops": "5000",
+  "merchantEurcBeforeStroops": "0",
+  "merchantEurcAfterStroops": "5000",
+  "vaultBalanceAfterStroops": "7000",
+  "recordedAt": "2026-12-13T03:28:23.840Z"
+}

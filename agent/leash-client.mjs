@@ -1,5 +1,8 @@
 // Leash agent client: buys paid API resources through the owner's
-// vault instead of a raw funded key.
+// vault instead of a raw funded key. One client per agent identity —
+// many agents can share one vault, each with its own on-chain policy
+// (caps, allowlist, expiry, revoke); instantiate one LeashClient per
+// agent keypair.
 //
 // Flow: GET resource -> 402 with `x-leash-terms` header -> call
 // vault.pay(agent, merchant, amount) (policy enforced on-chain) ->
@@ -11,6 +14,11 @@ export class LeashClient {
     this.agent = agentKeypair;
     this.vaultId = vaultId; // optional override; normally read from 402 terms
     this.fetch = fetchImpl;
+  }
+
+  /** This agent's address (its policy identity in the vault). */
+  get address() {
+    return this.agent.publicKey();
   }
 
   /** Pay `stroops` to `merchant` from the vault. Returns tx hash. */

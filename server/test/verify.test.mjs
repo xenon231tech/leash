@@ -7,8 +7,9 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 import { createVerifier } from "../verify.mjs";
 import { ReplayStore } from "../replay-store.mjs";
 
-const VAULT = "CCUGHK54NML4QPUJ7HSE56S5JDWG3BSPMQB6ARSKMYURWBEXXRDC67WB";
+const VAULT = "CCS7PRHWIE3DZEV5YA352AUQITRUTF2DBDG776FJX7MOISPDOX7Q7Z7D"; // vault v2 (multi-agent)
 const AGENT = "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M";
+const AGENT_B = "GCLTJ6C67SGSCJGQZRTYL2MJG4Z7ZDG3JJZCA734QJVQAXPUWXTATG3L";
 const MERCHANT = "GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD";
 const STRANGER = "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV";
 const PRICE = 500_000n; // 0.05 USDC
@@ -36,10 +37,11 @@ function fakeRpc(tx) {
 function successTx(events, createdAt = NOW / 1000 - 30) {
   return { status: "SUCCESS", createdAt, events: { contractEventsXdr: [events] } };
 }
-function verifier(tx, store = new ReplayStore(null)) {
+function verifier(tx, store = new ReplayStore(null), opts = {}) {
   return createVerifier({
     rpc: fakeRpc(tx), vault: VAULT, merchant: MERCHANT,
     priceStroops: PRICE, replayStore: store, maxAgeSecs: 600, now: () => NOW,
+    ...opts,
   });
 }
 
@@ -90,4 +92,32 @@ test("replay store persists across instances (restart)", async () => {
   // Simulate restart: brand-new store + verifier over the same file.
   const verify2 = verifier(successTx([payEvent()]), new ReplayStore(file));
   assert.deepEqual(await verify2(HASH), { ok: false, reason: "tx already redeemed" });
+});
+
+test("multi-agent: second agent of same vault accepted and identified", async () => {
+  const verify = verifier(successTx([payEvent({ agent: AGENT_B })]));
+  const res = await verify(HASH);
+  assert.equal(res.ok, true);
+  assert.equal(res.agent, AGENT_B);
+});
+
+test("allowedAgents: unlisted agent rejected (proof not burned), listed accepted", async () => {
+  const store = new ReplayStore(null);
+  const strict = verifier(successTx([payEvent({ agent: AGENT_B })]), store, {
+    allowedAgents: [AGENT],
+  });
+  assert.deepEqual(await strict(HASH), {
+    ok: false,
+    reason: "agent not accepted by merchant",
+  });
+  // Rejection must not mark the hash redeemed.
+  assert.equal(store.has(HASH), false);
+  const listed = verifier(successTx([payEvent({ agent: AGENT_B })]), store, {
+    allowedAgents: [AGENT, AGENT_B],
+  });
+  const res = await listed(HASH);
+  assert.equal(res.ok, true);
+  assert.equal(res.agent, AGENT_B);
+  // And now it is burned for everyone.
+  assert.deepEqual(await listed(HASH), { ok: false, reason: "tx already redeemed" });
 });

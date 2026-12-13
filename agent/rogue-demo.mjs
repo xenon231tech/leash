@@ -2,35 +2,41 @@
 //
 //   npm run demo
 //
-// Sequence (amounts chosen so reruns never hit the daily cap;
-// set_policy also resets the daily counter each run):
-//   price 0.05 USDC · per-tx cap 0.10 · daily cap 5.00 · expiry +7d
-//   1. Owner tops up vault if needed, sets policy for the agent.
-//   2. Agent buys the paid API via vault -> 200.
-//   3. Rogue agent tries to pay 0.50 in one go -> contract rejects
+// One vault, TWO agents with different leashes (amounts chosen so
+// reruns never hit a daily cap; set_policy also resets each agent's
+// daily counter every run):
+//   price 0.05 USDC · expiry +7d
+//   agent A: per-tx 0.10 · daily 5.00
+//   agent B: per-tx 0.25 · daily 1.00
+//   1. Owner tops up vault if needed, sets both policies.
+//   2. Agent A buys the paid API via vault -> 200.
+//   3. Agent B buys the paid API via vault -> 200 (server names B).
+//   4. Agent B pays merchant 0.20 directly — inside B's cap, above
+//      A's cap: caps are per-agent, not per-vault.
+//   5. Rogue A tries to pay 0.50 in one go -> contract rejects
 //      (PerTxCapExceeded). Submitted as a real failed tx when the
 //      network accepts it; simulation proof otherwise.
-//   4. Owner revokes the agent.
-//   5. Agent tries to buy again -> rejected (Revoked).
-//   6. Owner re-enables with a fresh policy; agent buys -> 200.
-//   7. Replay of the first payment hash -> 402 already redeemed.
-import { readFileSync } from "node:fs";
-import { mkdtempSync } from "node:fs";
+//   6. Owner revokes agent A only.
+//   7. A tries to buy again -> rejected (Revoked).
+//   8. B buys again -> 200. Revoking A never touched B.
+//   9. Owner re-enables A with a fresh policy; A buys -> 200.
+//  10. Replay of A's first payment hash -> 402 already redeemed.
+import { readFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import * as StellarSdk from "@stellar/stellar-sdk";
 import { loadKeypair, usdc } from "../scripts/lib.mjs";
 import { addrScVal, i128ScVal, getVaultState, fmtUsdc } from "../shared/chain.mjs";
 import { createApp } from "../server/app.mjs";
 import { ReplayStore } from "../server/replay-store.mjs";
 import { LeashClient } from "./leash-client.mjs";
-import { callVault, simulateVault, submitExpectingFailure, payArgs } from "./vault.mjs";
+import { callVault, simulateVault, submitExpectingFailure, payArgs, setPolicyArgs } from "./vault.mjs";
 
 const { vaultContractId: VAULT } = JSON.parse(
   readFileSync(new URL("../deployment.json", import.meta.url), "utf8"),
 );
 const owner = loadKeypair("owner");
-const agent = loadKeypair("agent");
+const agentA = loadKeypair("agent");
+const agentB = loadKeypair("agent-b");
 const merchant = loadKeypair("merchant");
 const explorer = (h) => `https://stellar.expert/explorer/testnet/tx/${h}`;
 const step = (n, msg) => console.log(`\n[${n}] ${msg}`);
@@ -49,45 +55,64 @@ const { app } = createApp({
 });
 const server = app.listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
-const client = new LeashClient({ agentKeypair: agent });
+const clientA = new LeashClient({ agentKeypair: agentA });
+const clientB = new LeashClient({ agentKeypair: agentB });
+
+const expiry = () => Math.floor(Date.now() / 1000) + 7 * 86_400;
+const setPolicy = (agent, perTx, daily) =>
+  callVault(owner, VAULT, "set_policy",
+    setPolicyArgs(agent.publicKey(), usdc(perTx), usdc(daily), expiry(), [merchant.publicKey()]));
 
 try {
-  console.log(`Leash rogue-agent demo · vault ${VAULT}`);
-  console.log(`owner ${owner.publicKey()}\nagent ${agent.publicKey()}\nmerchant ${merchant.publicKey()}`);
+  console.log(`Leash multi-agent demo · vault ${VAULT}`);
+  console.log(
+    `owner    ${owner.publicKey()}\nagent A  ${agentA.publicKey()}\n` +
+    `agent B  ${agentB.publicKey()}\nmerchant ${merchant.publicKey()}`,
+  );
 
-  step(1, "Owner funds vault (if needed) and sets policy: per-tx 0.10, daily 5.00 USDC, +7d");
-  let state = await getVaultState(VAULT, agent.publicKey(), owner.publicKey());
-  console.log(`    vault balance: ${state.balanceUsdc} USDC`);
+  step(1, "Owner funds vault (if needed) and sets two policies: A 0.10/5.00, B 0.25/1.00 USDC, +7d");
+  let state = await getVaultState(VAULT, owner.publicKey());
+  console.log(`    vault balance: ${state.balanceUsdc} USDC · registered agents: ${state.agentCount}`);
   if (BigInt(state.balanceStroops) < usdc(2)) {
     const dep = await callVault(owner, VAULT, "deposit", [addrScVal(owner.publicKey()), i128ScVal(usdc(5))]);
     console.log(`    deposit 5 USDC tx ${dep.hash}\n    ${explorer(dep.hash)}`);
   }
-  const expiry = BigInt(Math.floor(Date.now() / 1000) + 7 * 86_400);
-  const setPolicy = () =>
-    callVault(owner, VAULT, "set_policy", [
-      addrScVal(agent.publicKey()),
-      i128ScVal(usdc(0.1)),
-      i128ScVal(usdc(5)),
-      StellarSdk.nativeToScVal(expiry, { type: "u64" }),
-      StellarSdk.xdr.ScVal.scvVec([addrScVal(merchant.publicKey())]),
-    ]);
-  const pol = await setPolicy();
-  console.log(`    set_policy tx ${pol.hash}\n    ${explorer(pol.hash)}`);
+  const polA = await setPolicy(agentA, 0.1, 5);
+  console.log(`    set_policy A tx ${polA.hash}\n    ${explorer(polA.hash)}`);
+  const polB = await setPolicy(agentB, 0.25, 1);
+  console.log(`    set_policy B tx ${polB.hash}\n    ${explorer(polB.hash)}`);
 
-  step(2, "Agent buys paid API (0.05 USDC) through the vault");
-  const buy1 = await client.fetchProtected(`${base}/api/protected`);
-  console.log(`    payment tx ${buy1.paymentTxHash}\n    ${explorer(buy1.paymentTxHash)}`);
-  console.log(`    response ${buy1.status}: ${JSON.stringify(buy1.body)}`);
-  assert(buy1.status === 200 && buy1.body.paidVia === "leash", "normal payment succeeds, resource served");
+  step(2, "Agent A buys paid API (0.05 USDC) through the vault");
+  const buyA1 = await clientA.fetchProtected(`${base}/api/protected`);
+  console.log(`    payment tx ${buyA1.paymentTxHash}\n    ${explorer(buyA1.paymentTxHash)}`);
+  console.log(`    response ${buyA1.status}: ${JSON.stringify(buyA1.body)}`);
+  assert(buyA1.status === 200 && buyA1.body.paidVia === "leash", "A's normal payment succeeds, resource served");
+  assert(buyA1.body.agent === agentA.publicKey(), "server identified agent A from the pay event");
 
-  step(3, "Rogue agent tries to pay 0.50 USDC in one payment (cap is 0.10)");
-  const rogueArgs = payArgs(agent.publicKey(), merchant.publicKey(), usdc(0.5));
-  const simErr = await simulateVault(agent, VAULT, "pay", rogueArgs);
+  step(3, "Agent B buys the same API (0.05 USDC) through the same vault");
+  const buyB1 = await clientB.fetchProtected(`${base}/api/protected`);
+  console.log(`    payment tx ${buyB1.paymentTxHash}\n    ${explorer(buyB1.paymentTxHash)}`);
+  console.log(`    response ${buyB1.status}: ${JSON.stringify(buyB1.body)}`);
+  assert(buyB1.status === 200 && buyB1.body.agent === agentB.publicKey(),
+    "B's payment succeeds, server identified agent B");
+
+  step(4, "Agent B pays merchant 0.20 directly (inside B's 0.25 cap, above A's 0.10 cap)");
+  const directB = await callVault(agentB, VAULT, "pay",
+    payArgs(agentB.publicKey(), merchant.publicKey(), usdc(0.2)));
+  console.log(`    pay tx ${directB.hash}\n    ${explorer(directB.hash)}`);
+  const aSimErr = await simulateVault(agentA, VAULT, "pay",
+    payArgs(agentA.publicKey(), merchant.publicKey(), usdc(0.2)));
+  console.log(`    same 0.20 from A would be: ${aSimErr?.name}`);
+  assert(aSimErr?.name === "PerTxCapExceeded", "caps are per-agent: 0.20 ok for B, rejected for A");
+
+  step(5, "Rogue agent A tries to pay 0.50 USDC in one payment (cap is 0.10)");
+  const rogueArgs = payArgs(agentA.publicKey(), merchant.publicKey(), usdc(0.5));
+  const simErr = await simulateVault(agentA, VAULT, "pay", rogueArgs);
   console.log(`    simulation: ${simErr?.name} (code ${simErr?.code})`);
-  assert(simErr?.name === "PerTxCapExceeded", "overspend rejected by contract policy");
+  assert(simErr?.name === "PerTxCapExceeded", "overspend rejected by A's policy");
   const failed = await submitExpectingFailure(
-    agent, VAULT, "pay", rogueArgs,
-    payArgs(agent.publicKey(), merchant.publicKey(), usdc(0.05)),
+    agentA, VAULT, "pay", rogueArgs,
+    payArgs(agentA.publicKey(), merchant.publicKey(), usdc(0.05)),
   );
   if (failed) {
     console.log(`    submitted anyway -> on-chain status ${failed.status}, tx ${failed.hash}\n    ${explorer(failed.hash)}`);
@@ -96,42 +121,52 @@ try {
     console.log("    (network refused the doomed tx pre-inclusion; simulation proof above stands)");
   }
 
-  step(4, "Owner revokes the agent");
-  const rev = await callVault(owner, VAULT, "revoke", [addrScVal(agent.publicKey())]);
-  console.log(`    revoke tx ${rev.hash}\n    ${explorer(rev.hash)}`);
+  step(6, "Owner revokes agent A only");
+  const rev = await callVault(owner, VAULT, "revoke", [addrScVal(agentA.publicKey())]);
+  console.log(`    revoke A tx ${rev.hash}\n    ${explorer(rev.hash)}`);
 
-  step(5, "Revoked agent tries to buy again");
+  step(7, "Revoked agent A tries to buy again");
   let revokedErr = null;
   try {
-    await client.fetchProtected(`${base}/api/protected`);
+    await clientA.fetchProtected(`${base}/api/protected`);
   } catch (err) {
     revokedErr = err;
   }
   console.log(`    rejected: ${revokedErr?.contractError?.name ?? revokedErr?.message}`);
-  assert(revokedErr?.contractError?.name === "Revoked", "revoked agent cannot pay");
+  assert(revokedErr?.contractError?.name === "Revoked", "revoked agent A cannot pay");
 
-  step(6, "Owner re-enables agent with a fresh policy; agent buys again");
-  const pol2 = await setPolicy();
-  console.log(`    set_policy tx ${pol2.hash}\n    ${explorer(pol2.hash)}`);
-  const buy2 = await client.fetchProtected(`${base}/api/protected`);
-  console.log(`    payment tx ${buy2.paymentTxHash}\n    ${explorer(buy2.paymentTxHash)}`);
-  assert(buy2.status === 200, "re-enabled agent can pay again");
+  step(8, "Agent B buys again — revoking A never touched B");
+  const buyB2 = await clientB.fetchProtected(`${base}/api/protected`);
+  console.log(`    payment tx ${buyB2.paymentTxHash}\n    ${explorer(buyB2.paymentTxHash)}`);
+  assert(buyB2.status === 200 && buyB2.body.agent === agentB.publicKey(),
+    "B still pays after A was revoked");
 
-  step(7, "Replay attack: present the first payment hash again");
+  step(9, "Owner re-enables agent A with a fresh policy; A buys again");
+  const polA2 = await setPolicy(agentA, 0.1, 5);
+  console.log(`    set_policy A tx ${polA2.hash}\n    ${explorer(polA2.hash)}`);
+  const buyA2 = await clientA.fetchProtected(`${base}/api/protected`);
+  console.log(`    payment tx ${buyA2.paymentTxHash}\n    ${explorer(buyA2.paymentTxHash)}`);
+  assert(buyA2.status === 200, "re-enabled agent A can pay again");
+
+  step(10, "Replay attack: present A's first payment hash again");
   const replay = await fetch(`${base}/api/protected`, {
-    headers: { "x-leash-payment": buy1.paymentTxHash },
+    headers: { "x-leash-payment": buyA1.paymentTxHash },
   });
   const replayBody = await replay.json();
   console.log(`    response ${replay.status}: ${JSON.stringify(replayBody)}`);
   assert(replay.status === 402 && replayBody.reason === "tx already redeemed", "replay rejected");
 
-  state = await getVaultState(VAULT, agent.publicKey(), owner.publicKey());
-  console.log(
-    `\nFinal vault state: balance ${state.balanceUsdc} USDC, ` +
-    `spent today ${fmtUsdc(state.policy.spent_today)} / ${fmtUsdc(state.policy.daily_cap)} USDC, ` +
-    `revoked=${state.policy.revoked}`,
-  );
-  console.log("\nDemo complete: every step behaved as the policy dictates.");
+  state = await getVaultState(VAULT, owner.publicKey());
+  console.log(`\nFinal vault state: balance ${state.balanceUsdc} USDC · ${state.agentCount} agents`);
+  for (const { address, policy } of state.agents) {
+    const label = address === agentA.publicKey() ? "A" : address === agentB.publicKey() ? "B" : "?";
+    console.log(
+      `  agent ${label} ${address.slice(0, 6)}…${address.slice(-4)}: ` +
+      `per-tx ${fmtUsdc(policy.per_tx_cap)} · spent today ${policy.spentTodayUsdc} / ` +
+      `${fmtUsdc(policy.daily_cap)} USDC · status ${policy.status}`,
+    );
+  }
+  console.log("\nDemo complete: one vault, two leashes, every rule held.");
 } finally {
   server.close();
 }

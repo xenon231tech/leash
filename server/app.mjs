@@ -18,7 +18,7 @@ import express from "express";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
-import { getVaultState, rpc as defaultRpc, USDC_CONTRACT } from "../shared/chain.mjs";
+import { getAgentPolicy, rpc as defaultRpc, USDC_CONTRACT } from "../shared/chain.mjs";
 import { ReplayStore } from "./replay-store.mjs";
 import { createVerifier } from "./verify.mjs";
 
@@ -33,11 +33,19 @@ export function createApp(config = {}) {
   const rpc = config.rpc ?? defaultRpc;
   if (!merchant) throw new Error("MERCHANT_ADDRESS env is required");
 
+  // Optional merchant-side agent allowlist (comma-separated G addresses
+  // in LEASH_ALLOWED_AGENTS). Unset = accept any agent of the vault;
+  // each agent's own on-chain policy still gates the payment.
+  const allowedAgents =
+    config.allowedAgents ??
+    (process.env.LEASH_ALLOWED_AGENTS
+      ? process.env.LEASH_ALLOWED_AGENTS.split(",").map((a) => a.trim()).filter(Boolean)
+      : null);
   const replayStore =
     config.replayStore ??
     new ReplayStore(process.env.LEASH_REPLAY_FILE ?? new URL("./data/redeemed.json", import.meta.url).pathname);
   const verifyLeashPayment = createVerifier({
-    rpc, vault, merchant, priceStroops, replayStore, maxAgeSecs,
+    rpc, vault, merchant, priceStroops, replayStore, maxAgeSecs, allowedAgents,
   });
 
   const leashTerms = {
@@ -54,6 +62,18 @@ export function createApp(config = {}) {
       "then retry this request with header x-leash-payment: <tx hash>. " +
       "The vault enforces the owner's policy on-chain; proofs expire " +
       `after ${maxAgeSecs}s and can be redeemed once.`,
+    acceptedAgents: allowedAgents,
+    assets: [
+      { symbol: "USDC", token: USDC_CONTRACT, vaultContractId: vault ?? null },
+      {
+        symbol: "EURC",
+        token: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ",
+        vaultContractId: "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD",
+        note: "second-asset vault instance (same contract, token-generic); this endpoint prices in USDC",
+      },
+    ],
+    rails: ["x402-exact", "leash-vault"],
+    mpp: "MPP charge rail pinned in isolated mpp/ package; settlement proof pending — not claimed yet. Leash policy enforcement applies to the vault rail.",
     policyEndpoint: "/leash/policy?agent=<agent address>",
     termsEndpoint: "/leash/terms",
   };
@@ -72,7 +92,7 @@ export function createApp(config = {}) {
     if (!/^G[A-Z2-7]{55}$/.test(agent ?? ""))
       return res.status(400).json({ error: "agent query param must be a G address" });
     try {
-      res.json(await getVaultState(vault, agent, merchant));
+      res.json(await getAgentPolicy(vault, agent, merchant));
     } catch (err) {
       res.status(502).json({ error: "chain read failed", detail: String(err?.message ?? err) });
     }

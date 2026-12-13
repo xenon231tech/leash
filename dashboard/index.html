@@ -114,7 +114,8 @@
   .pill.dark{background:var(--ink);color:#fff}
   .pill.outline-dark{border:1px solid var(--line-dark);background:transparent;color:var(--ink)}
   .pill.danger{background:#f2cfe0;color:var(--ink)}
-  #ownerStatus{margin-top:16px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+  #walletState{min-height:1.6em;overflow-wrap:anywhere}
+  #ownerStatus{display:block;clear:both;position:relative;min-height:2.6em;margin-top:16px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
   .pricing{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:44px}
   .price-card{border-radius:28px;padding:34px;position:relative}
   .price-card.black{background:var(--ink);color:var(--text)}
@@ -239,6 +240,20 @@
     .price-card{padding:28px}.price-card .big{font-size:46px}
     footer.site{padding-top:80px}
   }
+  /* ---- Phase 6 multi-agent ---- */
+  .agentlist{margin-top:16px;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+  .agentrow{display:grid;grid-template-columns:1.25fr .75fr .75fr 1fr auto;gap:16px;align-items:center;padding:16px 20px;border-top:1px solid var(--line);font-size:14px}
+  .agentrow:first-child{border-top:0}
+  .agentrow .who{font-weight:800;letter-spacing:-.01em;font-size:16px}
+  .agentrow .mono{font-family:var(--mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere;margin-top:3px}
+  .agentrow .stat .label{font-family:var(--mono);text-transform:uppercase;letter-spacing:.14em;font-size:10px;color:var(--muted)}
+  .agentrow .stat .val{font-size:19px;font-weight:800;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+  .agentrow .meter{background:rgba(255,255,255,.12)}
+  .agentrow .meter i{background:var(--accent)}
+  .statuspill{justify-self:start;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;border-radius:999px;padding:5px 10px;background:var(--mint);color:#0d2b1d;white-space:nowrap}
+  .statuspill.revoked{background:var(--pink);color:#3d1226}
+  .statuspill.expired{background:var(--peach);color:#3a2410}
+  @media(max-width:900px){.agentrow{grid-template-columns:1fr 1fr}}
   /* ---- Phase 5 menu overlay fix ----
      Overlay was in-flow inside the sticky header with nested backdrop-filter:
      opening it while scrolled expanded the stuck header over the page and its
@@ -290,9 +305,10 @@
 <section class="hero"><div class="wrap">
   <div class="eyebrow">On-chain spending limits · Stellar testnet</div>
   <h1>Put your AI agent<br/><span class="grad">on a leash.</span></h1>
-  <p class="sub">Your agent pays for APIs in USDC over x402. Leash enforces the budget
-  in a Soroban contract — per-transaction cap, daily cap, merchant allowlist, expiry,
-  instant revoke — so a rogue agent cannot overspend, even with its own key.</p>
+  <p class="sub">Your agents pay for APIs in USDC over x402. One Leash vault holds the
+  budget; every agent gets its own on-chain policy — per-transaction cap, daily cap,
+  merchant allowlist, expiry, instant revoke — enforced by a Soroban contract, so a
+  rogue agent cannot overspend, even with its own key.</p>
   <div class="cta">
     <a class="pill primary" href="#policy">See the live policy</a>
     <a class="pill ghost" href="#compare">Why on-chain?</a>
@@ -300,15 +316,16 @@
 
   <div class="datacard" id="policy">
     <div class="row">
-      <span class="eyebrow">Agent allowance · live from testnet</span>
+      <span class="eyebrow">Agent allowances · one vault, many leashes · live from testnet</span>
       <span class="eyebrow"><span class="status-dot">●</span> <span id="policyStatus">Loading…</span></span>
     </div>
     <div class="tiles">
-      <div class="tile loading" style="background:var(--mint)"><div class="label">Per-tx cap</div><div class="value" id="tilePerTx">—</div><div class="note">max single payment</div></div>
-      <div class="tile loading" style="background:var(--peach)"><div class="label">Daily cap</div><div class="value" id="tileDaily">—</div><div class="note">per UTC day</div></div>
-      <div class="tile loading" style="background:var(--periwinkle)"><div class="label">Spent today</div><div class="value" id="tileSpent">—</div><div class="meter" aria-hidden="true"><i id="spentMeter"></i></div><div class="note" id="tileSpentNote">enforced on-chain</div></div>
-      <div class="tile loading" style="background:var(--pink)"><div class="label">Vault balance</div><div class="value" id="tileBalance">—</div><div class="note" id="tileExpiry">testnet USDC</div></div>
+      <div class="tile loading" style="background:var(--mint)"><div class="label">Agents</div><div class="value" id="tileAgents">—</div><div class="note">each with its own policy</div></div>
+      <div class="tile loading" style="background:var(--peach)"><div class="label">Spent today</div><div class="value" id="tileSpent">—</div><div class="meter" aria-hidden="true"><i id="spentMeter"></i></div><div class="note" id="tileSpentNote">all agents combined</div></div>
+      <div class="tile loading" style="background:var(--periwinkle)"><div class="label">Vault balance</div><div class="value" id="tileBalance">—</div><div class="note">testnet USDC, shared pool</div></div>
+      <div class="tile loading" style="background:var(--pink)"><div class="label">Active policies</div><div class="value" id="tileActive">—</div><div class="note" id="tileActiveNote">revoke is per-agent</div></div>
     </div>
+    <div class="agentlist" id="agentList"><div class="empty">Loading agents from chain…</div></div>
     <footer>
       <span>Vault <a id="vaultLink" href="#" target="_blank" rel="noreferrer">—</a></span>
       <span id="latestPayment">Latest payment · —</span>
@@ -329,8 +346,8 @@
   <p class="lede">The owner sets the rules once. The agent spends autonomously inside them.
   The merchant gets paid per call. The contract checks every rule before a single stroop moves.</p>
   <div class="roles">
-    <div class="role" style="background:var(--mint)"><div class="num">01 · Owner</div><h3>Owner</h3><p>Funds the vault, sets the policy, revokes in one transaction.</p><ul><li>Deposits USDC into the vault</li><li>Sets caps, allowlist, expiry</li><li>Revokes or withdraws any time</li></ul></div>
-    <div class="role" style="background:var(--peach)"><div class="num">02 · Agent</div><h3>Agent</h3><p>Holds its own key, pays APIs autonomously — inside the caps.</p><ul><li>Pays per API call over x402</li><li>Cannot exceed the policy</li><li>No human approval per payment</li></ul></div>
+    <div class="role" style="background:var(--mint)"><div class="num">01 · Owner</div><h3>Owner</h3><p>Funds one vault, sets a policy per agent, revokes any agent in one transaction.</p><ul><li>Deposits USDC into the vault</li><li>Sets caps, allowlist, expiry</li><li>Revokes or withdraws any time</li></ul></div>
+    <div class="role" style="background:var(--peach)"><div class="num">02 · Agents</div><h3>Agents</h3><p>Each holds its own key and policy, pays APIs autonomously — inside its own caps.</p><ul><li>Pays per API call over x402</li><li>Cannot exceed its own policy</li><li>One revoke never stops the others</li></ul></div>
     <div class="role" style="background:var(--periwinkle)"><div class="num">03 · Merchant</div><h3>Merchant API</h3><p>Charges per call over x402, verifies the vault payment on-chain.</p><ul><li>Issues the 402 challenge</li><li>Verifies amount + merchant on-chain</li><li>Rejects replays and stale proofs</li></ul></div>
     <div class="role" style="background:var(--pink)"><div class="num">04 · Contract</div><h3>Contract</h3><p>Checks every rule before funds move. No exceptions, no trust.</p><ul><li>Enforces caps before transfer</li><li>Reverts violations, no partial pay</li><li>Emits an event for every payment</li></ul></div>
   </div>
@@ -364,32 +381,34 @@
   <div class="eyebrow">Live payments · Stellar testnet</div>
   <h2>Real payments,<br/>read from chain.</h2>
   <p class="lede">Recent <span style="font-family:ui-monospace,monospace">pay</span> events emitted by the vault
-  contract, newest first. Each row links to the transaction on the explorer.</p>
+  contract, newest first — each one names the agent that paid. Rows link to the explorer.</p>
   <div class="paylist" id="payList"><div class="empty">Loading live payments…</div></div>
 </div></section>
 
 <section class="reveal light" id="console"><div class="wrap">
   <div class="eyebrow">Owner console</div>
   <h2>Fund it. Cap it.<br/>Revoke it.</h2>
-  <p class="lede">Connect Freighter (testnet) as the vault owner to deposit, set policy,
-  revoke, or withdraw. Signing happens in your wallet — this page never sees a secret key.
-  Without Freighter, use the CLI demo in the repo (<span style="font-family:ui-monospace,monospace">npm run demo</span>).</p>
+  <p class="lede">Connect Varial (formerly Freighter) on testnet as the vault owner to deposit, set a policy
+  for any agent address, revoke one agent, or withdraw. Signing happens in your wallet —
+  this page never sees a secret key.
+  No wallet yet? <a href="https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk" target="_blank" rel="noopener">Install Varial from the Chrome Web Store</a>, or use the CLI demo in the repo (<span style="font-family:ui-monospace,monospace">npm run demo</span>).</p>
   <div class="console">
     <div class="panel">
       <h3>Wallet</h3>
-      <p id="walletState">Freighter not connected.</p>
+      <p id="walletState" aria-live="polite">Varial not connected.</p>
       <div class="btnrow">
-        <button class="pill dark" id="connectBtn">Connect Freighter</button>
+        <button class="pill dark" id="connectBtn">Connect Varial</button>
       </div>
-      <div class="field"><label>Agent address</label>
-        <input id="agentInput" value="GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M" /></div>
+      <div class="field"><label>Agent address (policy applies to this agent only)</label>
+        <input id="agentInput" list="knownAgents" value="GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M" />
+        <datalist id="knownAgents"></datalist></div>
       <div class="field"><label>Merchant allowlist (comma-separated)</label>
         <input id="allowlistInput" value="GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD" /></div>
-      <div id="ownerStatus"></div>
+      <div id="ownerStatus" aria-live="polite"></div>
     </div>
     <div class="panel dark">
       <h3>Policy actions</h3>
-      <p>Amounts in testnet USDC. Setting a policy also re-enables a revoked agent.</p>
+      <p>Amounts in testnet USDC. Setting a policy also re-enables that agent if revoked; other agents are untouched.</p>
       <div class="field"><label>Deposit / withdraw amount</label>
         <input id="amountInput" type="number" min="0" step="0.01" value="5" /></div>
       <div class="field"><label>Per-tx cap / daily cap</label>
@@ -446,8 +465,12 @@
         <p>The merchant returns a standard x402 402 challenge plus Leash terms. The agent settles by calling <span style="font-family:ui-monospace,monospace">vault.pay()</span>, then retries with the tx hash. The merchant verifies the vault's pay event on-chain — amount, merchant, freshness, single redemption — before serving.</p></details>
       <details><summary>What if the agent key is compromised?<span>+</span></summary>
         <p>The attacker inherits the leash, not the wallet: per-tx and daily caps, merchant allowlist, and expiry still apply, and the owner can revoke in one transaction.</p></details>
+      <details><summary>Can one vault serve multiple agents?<span>+</span></summary>
+        <p>Yes — that is the point. Each agent address gets its own policy: its own per-tx and daily caps, merchant allowlist, expiry, daily counter, and revoke switch. Revoking one agent never stops the others, and every payment event names the agent that paid. The live card above lists the vault's agents straight from chain.</p></details>
       <details><summary>Can normal wallets still pay?<span>+</span></summary>
-        <p>Yes. The demo merchant also mounts the stock x402 exact scheme, so ordinary Stellar wallets pay through a facilitator on the same endpoint.</p></details>
+        <p>Yes. The demo merchant also mounts the stock x402 exact scheme, so ordinary Stellar wallets pay through a facilitator on the same endpoint. An MPP charge rail (Machine Payments Protocol) is pinned in an isolated package; its testnet settlement proof is still pending, so we do not claim it yet. Leash policy enforcement applies to the vault rail.</p></details>
+      <details><summary>Is USDC the only asset?<span>+</span></summary>
+        <p>No — the vault contract is token-generic (any SEP-41 token). A second vault instance runs on testnet EURC and has settled a real EURC payment under policy (micro amount: testnet EURC liquidity is nearly empty, so only dust was obtainable without a captcha faucet). USDT0 is mainnet-only on Stellar, so it becomes available with a mainnet deploy of the same contract.</p></details>
       <details><summary>Where is the code?<span>+</span></summary>
         <p>Open source (MIT): Soroban vault contract with unit tests, Node agent client, dual-rail merchant server, and this dashboard. One command runs the rogue-agent demo end to end.</p></details>
     </div>
@@ -487,32 +510,54 @@ document.addEventListener("keydown", (e) => {
 });
 
 // Safeguards marquee (duplicated for the loop)
-const rules = ["Per-tx cap","Daily cap","Merchant allowlist","Expiry","Instant revoke","On-chain events","Replay guard"];
+const rules = ["Per-agent policies","Per-tx cap","Daily cap","Merchant allowlist","Expiry","Instant revoke","On-chain events","Replay guard"];
 $("marqueeTrack").innerHTML = [...rules, ...rules]
   .map((r, i) => `<span>${i % 2 ? `<b>${r}</b>` : r}</span><span class="dot">●</span>`).join("");
 
 let liveState = null;
+const agentLabel = (i) => "Agent " + (i < 26 ? String.fromCharCode(65 + i) : "#" + (i + 1));
 async function refresh() {
   try {
     const res = await fetch("/api/state");
     if (!res.ok) throw new Error("state " + res.status);
     const s = await res.json();
     liveState = s;
-    const p = s.policy;
-    $("policyStatus").textContent = !p ? "No policy set"
-      : p.revoked ? "Revoked" : "Active";
-    $("tilePerTx").textContent = p ? usdc(p.per_tx_cap) : "—";
-    $("tileDaily").textContent = p ? usdc(p.daily_cap) : "—";
-    $("tileSpent").textContent = p ? usdc(p.spent_today) : "—";
-    document.querySelectorAll(".tile.loading").forEach(t => t.classList.remove("loading"));
-    if (p && BigInt(p.daily_cap) > 0n)
-      $("spentMeter").style.width = Math.min(100, Number(BigInt(p.spent_today) * 100n / BigInt(p.daily_cap))) + "%";
-    $("tileSpentNote").textContent = p
-      ? `of ${usdc(p.daily_cap)} daily · agent ${short(s.agent)}` : "enforced on-chain";
+    const agents = s.agents ?? [];
+    const active = agents.filter(a => a.policy?.status === "active").length;
+    const spentTotal = agents.reduce((sum, a) => sum + BigInt(a.policy?.spentTodayStroops ?? 0), 0n);
+    const dailyTotal = agents.reduce((sum, a) => sum + BigInt(a.policy?.daily_cap ?? 0), 0n);
+    $("policyStatus").textContent = agents.length
+      ? `${active}/${agents.length} policies active` : "No agents yet";
+    $("tileAgents").textContent = String(agents.length);
+    $("tileSpent").textContent = usdc(spentTotal);
     $("tileBalance").textContent = "$" + Number(s.balanceUsdc).toFixed(2);
-    $("tileExpiry").textContent = p
-      ? "policy expires " + new Date(Number(p.expiry) * 1000).toLocaleDateString()
-      : "testnet USDC";
+    $("tileActive").textContent = agents.length ? `${active} / ${agents.length}` : "—";
+    document.querySelectorAll(".tile.loading").forEach(t => t.classList.remove("loading"));
+    if (dailyTotal > 0n)
+      $("spentMeter").style.width = Math.min(100, Number(spentTotal * 100n / dailyTotal)) + "%";
+    $("tileSpentNote").textContent = agents.length
+      ? `of ${usdc(dailyTotal)} combined daily caps` : "all agents combined";
+    $("tileActiveNote").textContent = agents.length && active < agents.length
+      ? "revoked/expired agents cannot pay" : "revoke is per-agent";
+    const labelByAddress = new Map(agents.map((a, i) => [a.address, agentLabel(i)]));
+    $("agentList").innerHTML = agents.length
+      ? agents.map((a, i) => {
+          const p = a.policy;
+          const pct = p && BigInt(p.daily_cap) > 0n
+            ? Math.min(100, Number(BigInt(p.spentTodayStroops) * 100n / BigInt(p.daily_cap))) : 0;
+          return `
+        <div class="agentrow">
+          <div><div class="who">${agentLabel(i)}</div><div class="mono">${short(a.address)}</div></div>
+          <div class="stat"><div class="label">Per-tx cap</div><div class="val">${p ? usdc(p.per_tx_cap) : "—"}</div></div>
+          <div class="stat"><div class="label">Daily cap</div><div class="val">${p ? usdc(p.daily_cap) : "—"}</div></div>
+          <div class="stat"><div class="label">Spent today</div><div class="val">${p ? usdc(p.spentTodayStroops) : "—"}</div>
+            <div class="meter" aria-hidden="true"><i style="width:${pct}%"></i></div></div>
+          <span class="statuspill ${p?.status ?? ""}">${p?.status ?? "no policy"}</span>
+        </div>`;
+        }).join("")
+      : `<div class="empty">No agents registered on this vault yet. Set a policy from the owner console or run <span style="font-family:ui-monospace,monospace">npm run demo</span>.</div>`;
+    $("knownAgents").innerHTML = agents
+      .map((a, i) => `<option value="${a.address}">${agentLabel(i)}</option>`).join("");
     const vaultUrl = "https://stellar.expert/explorer/testnet/contract/" + s.vault;
     $("vaultLink").href = vaultUrl;
     $("vaultLink").textContent = short(s.vault);
@@ -526,7 +571,7 @@ async function refresh() {
       ? s.payments.map(pay => `
         <div class="payrow">
           <div class="amt">$${Number(pay.amountUsdc).toFixed(2)}</div>
-          <div><div class="mono">agent ${short(pay.agent)}</div><div class="mono">merchant ${short(pay.merchant)}</div></div>
+          <div><div class="mono">${labelByAddress.get(pay.agent) ?? "agent"} ${short(pay.agent)}</div><div class="mono">merchant ${short(pay.merchant)}</div></div>
           <div class="mono when">ledger ${pay.ledger}<br/>${new Date(pay.closedAt).toLocaleString()}</div><span class="paid">Paid</span>
           <a href="${pay.explorer}" target="_blank" rel="noreferrer">Explorer ↗</a>
         </div>`).join("")
@@ -547,25 +592,140 @@ const io = new IntersectionObserver(es => es.forEach(e => {
 }), { threshold: 0.08 });
 document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 
-// ---- Owner console via Freighter (browser signing; no secrets here) ----
+// ---- Owner console via Varial (formerly Freighter; @stellar/freighter-api
+// package name unchanged). Browser signing only; no secrets here.
+//
+// Root cause of the Mises connect failure (2026-12-13): the esm.sh bundle
+// of @stellar/freighter-api@6 exports ONLY a default export (the API object),
+// so `import()` namespace has no named `requestAccess` — calling
+// `namespace.requestAccess()` throws "requestAccess is not a function".
+// The adapter below feature-detects every known shape instead of assuming:
+//   - test hook window.__LEASH_WALLET_API__ (mock harness)
+//   - injected providers: window.freighterApi / window.varialApi /
+//     window.freighter (object form)
+//   - @stellar/freighter-api module: default export, nested default, or
+//     named exports
+// Connect flow across versions: isConnected -> requestAccess (v2+), else
+// setAllowed + getAddress (v1 style), else getAddress/getPublicKey;
+// network via getNetworkDetails (newer) or getNetwork (older);
+// signTransaction returning {signedTxXdr} (newer) or a bare string (older).
 let walletAddress = null;
+let walletApi = null;
 const status = (msg) => { $("ownerStatus").textContent = msg; };
+const errMsg = (e) => String(e?.error?.message ?? e?.message ?? e?.error ?? e ?? "unknown error");
+const isRejection = (e) => /reject|denied|declin|cancel|not allowed|user refused/i.test(errMsg(e));
 
-$("connectBtn").addEventListener("click", async () => {
+function normalizeWalletApi(raw, source) {
+  let api = raw;
+  if (api && typeof api === "object" && api.default && typeof api.default === "object")
+    api = api.default;
+  if (!api || typeof api !== "object") return null;
+  const fn = (...names) => {
+    for (const n of names) if (typeof api[n] === "function") return api[n].bind(api);
+    return null;
+  };
+  const getAddressFn = fn("getAddress", "getPublicKey");
+  const normalized = {
+    source,
+    keys: Object.keys(api),
+    isConnected: fn("isConnected"),
+    requestAccess: fn("requestAccess"),
+    setAllowed: fn("setAllowed"),
+    isAllowed: fn("isAllowed"),
+    getAddress: getAddressFn,
+    getNetwork: fn("getNetworkDetails", "getNetwork"),
+    signTransaction: fn("signTransaction"),
+  };
+  normalized.canConnect = Boolean(
+    normalized.requestAccess || normalized.setAllowed || normalized.getAddress);
+  return normalized.canConnect || normalized.signTransaction ? normalized : null;
+}
+
+async function loadWalletApi() {
+  if (window.__LEASH_WALLET_API__)
+    return normalizeWalletApi(window.__LEASH_WALLET_API__, "test-hook");
+  for (const name of ["freighterApi", "varialApi", "freighter"]) {
+    const injected = window[name];
+    if (injected && typeof injected === "object") {
+      const api = normalizeWalletApi(injected, "window." + name);
+      if (api) return api;
+    }
+  }
+  const mod = await import("https://esm.sh/@stellar/freighter-api@6.0.1");
+  return normalizeWalletApi(mod.default ?? mod, "@stellar/freighter-api");
+}
+
+async function connectWallet() {
+  status("Loading Varial API…");
+  let api;
   try {
-    status("Loading Freighter API…");
-    const freighter = await import("https://esm.sh/@stellar/freighter-api@6");
-    const access = await freighter.requestAccess();
-    if (access.error) throw new Error(access.error.message ?? "access denied");
-    walletAddress = access.address;
-    const net = await freighter.getNetwork();
-    $("walletState").textContent =
-      `Connected ${short(walletAddress)} · network ${net.network ?? "unknown"}` +
-      (net.networkPassphrase?.includes("Test") ? "" : " — switch Freighter to Testnet!");
-    status("Wallet connected. Owner actions sign in Freighter.");
+    api = await loadWalletApi();
   } catch (err) {
-    status("Freighter unavailable: " + (err.message ?? err) +
-      " — install the Freighter/Varial extension, or use npm run demo.");
+    throw new Error("could not load the Varial API library (" + errMsg(err) +
+      "). Check your connection and try again.");
+  }
+  if (!api || !api.canConnect)
+    throw new Error("Varial API mismatch: no connect method found" +
+      (api ? " (detected: " + (api.keys.join(", ") || "none") + ")" : "") +
+      ". Update the Varial extension, then reload this page.");
+  if (api.isConnected) {
+    const conn = await api.isConnected().catch(() => null);
+    const installed = typeof conn === "boolean" ? conn : conn?.isConnected;
+    if (installed === false)
+      throw new Error("Varial extension not detected in this browser. " +
+        "Install Varial (formerly Freighter) from the Chrome Web Store, " +
+        "enable it for this site, then reload.");
+  }
+  let address = null;
+  if (api.requestAccess) {
+    const access = await api.requestAccess();
+    if (access?.error) throw access.error;
+    address = access?.address ?? access?.publicKey ?? null;
+  }
+  if (!address && api.setAllowed) {
+    const allowed = await api.setAllowed();
+    if (allowed?.error) throw allowed.error;
+  }
+  if (!address && api.getAddress) {
+    const got = await api.getAddress();
+    if (got?.error) throw got.error;
+    address = typeof got === "string" ? got : got?.address ?? got?.publicKey ?? null;
+  }
+  if (!address || !/^G[A-Z2-7]{55}$/.test(address))
+    throw new Error("Varial did not return an address. Unlock Varial, " +
+      "approve this site, and try Connect again.");
+  let network = null, passphrase = null;
+  if (api.getNetwork) {
+    const net = await api.getNetwork().catch(() => null);
+    network = net?.network ?? null;
+    passphrase = net?.networkPassphrase ?? null;
+  }
+  walletApi = api;
+  walletAddress = address;
+  const wrongNetwork = passphrase && !/test/i.test(passphrase) && network !== "TESTNET";
+  $("walletState").textContent =
+    `Connected ${short(walletAddress)} · network ${network ?? "unknown"}` +
+    (wrongNetwork ? " — switch Varial to Testnet!" : "");
+  status(wrongNetwork
+    ? "Wallet connected, but Varial is not on Testnet. Switch Varial to " +
+      "Testnet before using owner actions."
+    : "Wallet connected. Owner actions sign in Varial.");
+  return address;
+}
+
+window.__leashWalletReady = true;
+$("connectBtn").addEventListener("click", async () => {
+  $("connectBtn").disabled = true;
+  try {
+    await connectWallet();
+  } catch (err) {
+    walletAddress = null;
+    $("walletState").textContent = "Varial not connected.";
+    status(isRejection(err)
+      ? "Connection rejected in Varial. Approve this site in Varial and try again."
+      : "Varial unavailable: " + errMsg(err));
+  } finally {
+    $("connectBtn").disabled = false;
   }
 });
 
@@ -574,13 +734,12 @@ document.querySelectorAll("[data-action]").forEach(btn =>
 
 async function ownerAction(action) {
   try {
-    if (!walletAddress) { status("Connect Freighter first."); return; }
+    if (!walletAddress || !walletApi) { status("Connect Varial first."); return; }
     if (!liveState) { status("Live state not loaded yet."); return; }
+    if (!walletApi.signTransaction)
+      throw new Error("Varial API mismatch: signTransaction not available. Update Varial and reconnect.");
     status("Preparing " + action + "…");
-    const [freighter, S] = await Promise.all([
-      import("https://esm.sh/@stellar/freighter-api@6"),
-      import("https://esm.sh/@stellar/stellar-sdk@17"),
-    ]);
+    const S = await import("https://esm.sh/@stellar/stellar-sdk@17");
     const rpc = new S.rpc.Server("https://soroban-testnet.stellar.org");
     const addr = (a) => S.Address.fromString(a).toScVal();
     const i128 = (usdcAmt) => S.nativeToScVal(BigInt(Math.round(usdcAmt * 1e7)), { type: "i128" });
@@ -602,17 +761,22 @@ async function ownerAction(action) {
     }).addOperation(new S.Contract(liveState.vault).call(action, ...args))
       .setTimeout(120).build();
     const prepared = await rpc.prepareTransaction(tx);
-    const signed = await freighter.signTransaction(prepared.toXDR(), {
+    const signed = await walletApi.signTransaction(prepared.toXDR(), {
       networkPassphrase: S.Networks.TESTNET, address: walletAddress,
     });
-    if (signed.error) throw new Error(signed.error.message ?? "signing rejected");
+    if (signed?.error) throw signed.error;
+    const signedXdr = typeof signed === "string"
+      ? signed : signed?.signedTxXdr ?? signed?.signedTransaction ?? null;
+    if (!signedXdr) throw new Error("Varial returned no signed transaction.");
     const sent = await rpc.sendTransaction(
-      S.TransactionBuilder.fromXDR(signed.signedTxXdr, S.Networks.TESTNET));
+      S.TransactionBuilder.fromXDR(signedXdr, S.Networks.TESTNET));
     if (sent.status === "ERROR") throw new Error("send failed: " + JSON.stringify(sent));
     status(action + " submitted: " + sent.hash + " — refreshing…");
     setTimeout(refresh, 6000);
   } catch (err) {
-    status(action + " failed: " + (err.message ?? err));
+    status(isRejection(err)
+      ? action + " rejected in Varial."
+      : action + " failed: " + errMsg(err));
   }
 }
 </script>
