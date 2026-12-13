@@ -239,17 +239,38 @@
     .price-card{padding:28px}.price-card .big{font-size:46px}
     footer.site{padding-top:80px}
   }
+  /* ---- Phase 5 menu overlay fix ----
+     Overlay was in-flow inside the sticky header with nested backdrop-filter:
+     opening it while scrolled expanded the stuck header over the page and its
+     background failed to paint, so nav links floated over page content.
+     Now: fixed opaque panel under the header, own scroll, body locked. */
+  body.menu-open{overflow:hidden}
+  #menuOverlay{position:fixed;left:0;right:0;top:68px;bottom:0;z-index:49;
+    background:#0d1114;backdrop-filter:none;-webkit-backdrop-filter:none;
+    overflow-y:auto;overscroll-behavior:contain;border-bottom:0}
+  #menuOverlay .wrap{padding-top:40px;padding-bottom:56px}
+  #menuOverlay nav a{border-bottom:1px solid var(--line)}
+  #menuOverlay nav a:last-child{border-bottom:0}
+  @media(max-width:640px){
+    #menuOverlay{top:62px}
+    #menuOverlay .wrap{gap:28px;padding-top:28px;padding-bottom:40px}
+    #menuOverlay nav a{font-size:26px;padding:13px 0}
+    header .wrap{gap:8px}
+    .logo{font-size:19px;gap:8px}.logo .mark{width:28px;height:28px}
+    header .pill.small{padding:8px 14px;font-size:12px;white-space:nowrap}
+  }
 </style>
 </head>
 <body>
 <header><div class="wrap">
   <a class="logo" href="#" aria-label="Leash home"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v10a5 5 0 0 0 10 0" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><circle cx="17" cy="19" r="2.6" fill="#000"/></svg></span>leash</a>
-  <button class="pill ghost small" id="menuBtn" aria-expanded="false">Menu</button>
+  <button class="pill ghost small" id="menuBtn" aria-expanded="false" aria-controls="menuOverlay">Menu</button>
   <div style="display:flex;gap:10px;align-items:center">
     <span class="badge hide-mobile"><b>●</b> Stellar testnet · live data</span>
     <a class="pill primary small" href="#console">Owner console</a>
   </div>
 </div>
+</header>
 <div id="menuOverlay"><div class="wrap">
   <nav>
     <a href="#policy"><span>01</span>Live policy</a>
@@ -265,7 +286,6 @@
     <a class="pill primary small" href="#activity">See live payments</a>
   </div>
 </div></div>
-</header>
 
 <section class="hero"><div class="wrap">
   <div class="eyebrow">On-chain spending limits · Stellar testnet</div>
@@ -452,12 +472,19 @@ const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "—";
 const usdc = (stroops) => "$" + (Number(BigInt(stroops)) / 1e7).toFixed(2);
 
 // Menu overlay
-$("menuBtn").addEventListener("click", () => {
-  const open = $("menuOverlay").classList.toggle("open");
+const setMenu = (open) => {
+  $("menuOverlay").classList.toggle("open", open);
+  document.body.classList.toggle("menu-open", open);
   $("menuBtn").setAttribute("aria-expanded", String(open));
-});
+  $("menuBtn").textContent = open ? "Close ✕" : "Menu";
+};
+$("menuBtn").addEventListener("click", () =>
+  setMenu(!$("menuOverlay").classList.contains("open")));
 document.querySelectorAll("#menuOverlay a").forEach(a =>
-  a.addEventListener("click", () => $("menuOverlay").classList.remove("open")));
+  a.addEventListener("click", () => setMenu(false)));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") setMenu(false);
+});
 
 // Safeguards marquee (duplicated for the loop)
 const rules = ["Per-tx cap","Daily cap","Merchant allowlist","Expiry","Instant revoke","On-chain events","Replay guard"];
