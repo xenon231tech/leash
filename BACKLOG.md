@@ -51,3 +51,9 @@ Rules: testnet only, prove with tx hashes/tests, honest limits, one GitHub push 
 10. Public Leash API
 11. Human allowance mode (kids/employees)
 12. Voice alerts
+
+## Cancelled by user 13 Dec ~10:43 WIB
+- MPP rail: user said "REL MPP gausah" — do not execute MPP packages, do not claim MPP. Remove/keep isolated research only, README must not promise MPP.
+
+## Priority clarity fix (13 Dec ~10:44 WIB)
+- Live dashboard vault is a DEMO vault owned by assistant-generated testnet owner keypair, not the visitor's wallet. Website must label this clearly and warn visitors not to deposit into demo vault. Add "Create your own vault" flow so connected Varial user becomes owner of own vault (deploy/init) before deposit/policy actions. Until then owner actions must check connected address == vault owner and block with clear message otherwise.

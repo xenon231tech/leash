@@ -50,6 +50,11 @@ createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify(await state()));
     }
+    if (req.url === "/owner-core.js" || req.url === "/vendor/stellar-sdk.min.js") {
+      const file = new URL("." + req.url, import.meta.url);
+      res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      return res.end(readFileSync(file));
+    }
     if (req.url === "/" || req.url === "/index.html") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       return res.end(html);

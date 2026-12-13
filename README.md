@@ -239,6 +239,8 @@ payments, time windows, notifications, SDK/CLI, audit, …) and phase 8
 - `agent/` — Leash client (`leash-client.mjs`), rogue-agent demo, stock x402 payer
 - `server/` — dual-rail paid API, strict proof verification, replay store, tests
 - `dashboard/` — landing + live dashboard + Varial owner console
+  (shared `owner-core.js`; Stellar SDK vendored same-origin in
+  `dashboard/vendor/`, pinned 17.5.0 — no CDN module splitting)
 - `shared/` — read-only chain helpers (vault state, pay events)
 - `mpp/` — isolated MPP charge package (pinned SDK 15 tree; proof pending, see its README)
 - `scripts/` — testnet setup, deploy, EURC vault, flow helpers

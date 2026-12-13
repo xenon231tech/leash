@@ -124,10 +124,16 @@ Script: `scripts/eurc-vault.mjs`; record: `deployment-eurc.json`.
 
 ## 5. Repo quality
 
-- GitHub Actions CI `.github/workflows/ci.yml`: contract `cargo test`
-  + server `npm ci && npm run test:server` on push/PR. Note in file:
-  `mpp/` intentionally not a workspace / not installed in CI (SDK 15
-  pin isolation; proof pending).
+- GitHub Actions CI `.github/workflows/ci.yml` written: contract
+  `cargo test` + server `npm ci && npm run test:server` on push/PR.
+  Note in file: `mpp/` intentionally not a workspace / not installed
+  in CI (SDK 15 pin isolation; proof pending). **Push blocker:** the
+  GitHub integration returned `403 Resource not accessible by
+  integration` for the workflow file (GitHub App lacks workflows
+  permission), so the phase-6 push went without it; the file is in
+  the local commit and must be added via GitHub web UI or after
+  granting the app workflows permission. CI badge will not resolve
+  until then.
 - `LICENSE` MIT (Mohamad Ikhsan); README links it, adds CI badge,
   multi-agent/EURC/MPP status, honest limits, queued phase 7/8 note.
 - Dashboard QA 390px + 1280px screenshots (console/Varial, hero,
@@ -181,5 +187,54 @@ PWA, i18n/theme, status page/docs. Phase 9 also queued in
 - EURC amounts micro (liquidity); faucet needed for normal amounts.
 - Real Varial/Mises connect needs user retry; Freighter/Varial owner
   actions still not exercised with a real extension in the VM.
-- CI workflow added but its first GitHub run happens on this push;
+- CI workflow written but not yet on GitHub (workflows-permission 403, section 5);
   local equivalents pass (18/18 + 8/8 + wallet harness 14/14).
+
+## 8. Owner-action deposit bug fix (user-reported, Mises, 2026-12-13)
+
+User connected Varial successfully, then Deposit 5 failed with
+"r.clone is not a function". Root cause: the page loaded
+`@stellar/stellar-sdk@17` from esm.sh, which splits the SDK into
+dozens of separately-bundled modules; class identity breaks across
+those copies and `prepareTransaction` dies in Mises. Same CDN-fragility
+class as the freighter-api default-export bug (section 4).
+
+Fix:
+- Official single-file browser bundle vendored same-origin, pinned
+  17.5.0: `dashboard/vendor/stellar-sdk.min.js`
+  (sha256 `22e181ee26d454b446b6ce1906842d007d59a3747d9e6a87109c45749eb367d7`,
+  refresh via `scripts/vendor-sdk.mjs`). Pinned esm.sh with
+  default-unwrap remains only as a fallback; SDK shape is
+  feature-detected before use.
+- Shared logic extracted to `dashboard/owner-core.js` (browser +
+  Node proof use the exact same code path): validate -> build ->
+  simulate/prepare -> sign callback -> submit -> poll to
+  SUCCESS/FAILED, hash + explorer link shown, buttons disabled
+  while busy.
+- Amount inputs are text + `inputmode=decimal`; Indonesian decimal
+  comma parses ("0,10" = 0.10, also "1.000,50"), invalid/zero/
+  over-limit amounts and per-tx > daily are rejected with clear
+  messages before any signing prompt.
+- Demo-vault ownership is explicit in UI and enforced pre-sign:
+  anyone can Deposit their own testnet USDC; Set policy / Revoke /
+  Withdraw are owner-only and non-owners get a clear explanation
+  instead of an on-chain auth failure.
+- Friendly error messages first, technical detail secondary.
+
+Evidence:
+- `scripts/test-owner-actions.mjs`: unit parse/validate 20/20 +
+  headless harness (mock Varial sign + mock RPC, real vendored SDK
+  builds txs) deposit/set_policy/revoke/withdraw confirmed at
+  390px and 1280px, invalid amount blocked pre-sign, no overflow;
+  screenshots inspected. Wallet-connect harness still 14/14,
+  server tests 8/8.
+- Real testnet proof via `scripts/prove-owner-actions.mjs` (demo
+  owner key through owner-core): deposit 1 USDC
+  `ee008aed3448628e3d8e0a6b9d8207eb3df83a2c2d908f4967fce8d5d0a4f100`,
+  set_policy (0,10/5) `c3f3c8516bf9e58f6aec8f92e8e6b243ec8b6df1142290efe2a0864cd6a6da47`,
+  revoke agent A `5154f18115acbf3d13834e9d800140db7c59ee141318b4cf152f7a2230eff1fb`,
+  set_policy re-enable `7b029144e8c51405b5b0c40b5edc3dce40c8d315c2a277b0f7ae03e227584e11`,
+  withdraw 1 USDC `a48b2d91d29b4663d44bbbb414d6fd880c7321b1d3bf7e7ee7bbb664cc796036`.
+  Vault left as found (agent A active, 0.10/5.00).
+- Still needs the user's own Mises/Varial retry for the real
+  extension path (no extension in VM).

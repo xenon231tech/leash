@@ -408,13 +408,13 @@
     </div>
     <div class="panel dark">
       <h3>Policy actions</h3>
-      <p>Amounts in testnet USDC. Setting a policy also re-enables that agent if revoked; other agents are untouched.</p>
+      <p>Amounts in testnet USDC — decimals with , or . both work (0,10 = 0.10). Setting a policy also re-enables that agent if revoked; other agents are untouched. This is a shared demo vault: anyone can Deposit, but Set policy, Revoke and Withdraw are owner-only.</p>
       <div class="field"><label>Deposit / withdraw amount</label>
-        <input id="amountInput" type="number" min="0" step="0.01" value="5" /></div>
+        <input id="amountInput" type="text" inputmode="decimal" autocomplete="off" value="5" /></div>
       <div class="field"><label>Per-tx cap / daily cap</label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <input id="perTxInput" type="number" min="0" step="0.01" value="0.10" />
-          <input id="dailyInput" type="number" min="0" step="0.01" value="5" />
+          <input id="perTxInput" type="text" inputmode="decimal" autocomplete="off" value="0,10" />
+          <input id="dailyInput" type="text" inputmode="decimal" autocomplete="off" value="5" />
         </div></div>
       <div class="btnrow grid">
         <button class="pill primary" data-action="deposit">Deposit</button>
@@ -489,6 +489,7 @@
   </div>
 </div></footer>
 
+<script src="/owner-core.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "—";
@@ -732,51 +733,84 @@ $("connectBtn").addEventListener("click", async () => {
 document.querySelectorAll("[data-action]").forEach(btn =>
   btn.addEventListener("click", () => ownerAction(btn.dataset.action)));
 
+// Stellar SDK: same-origin official browser bundle (pinned 17.5.0,
+// dashboard/vendor/, refresh via scripts/vendor-sdk.mjs). The previous
+// esm.sh split-module load broke class identity in Mises and deposit
+// died with "r.clone is not a function" (2026-12-13). Feature-detect
+// the global; pinned esm.sh with default-unwrap is only a fallback.
+let sdkPromise = null;
+function loadSdk() {
+  if (window.__LEASH_SDK__) return Promise.resolve(window.__LEASH_SDK__);
+  if (!sdkPromise) sdkPromise = (async () => {
+    if (!window.StellarSdk) {
+      await new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = "/vendor/stellar-sdk.min.js";
+        el.onload = resolve;
+        el.onerror = () => reject(new Error("vendor bundle failed to load"));
+        document.head.appendChild(el);
+      }).catch(async () => {
+        const mod = await import("https://esm.sh/@stellar/stellar-sdk@17.5.0");
+        window.StellarSdk = mod.default ?? mod;
+      });
+    }
+    return window.LeashOwnerCore.assertSdk(window.StellarSdk);
+  })();
+  return sdkPromise;
+}
+
+let actionBusy = false;
 async function ownerAction(action) {
+  if (actionBusy) return;
+  const label = { deposit: "Deposit", withdraw: "Withdraw",
+    set_policy: "Set policy", revoke: "Revoke agent" }[action] ?? action;
   try {
     if (!walletAddress || !walletApi) { status("Connect Varial first."); return; }
-    if (!liveState) { status("Live state not loaded yet."); return; }
+    if (!liveState) { status("Loading live vault state…"); await refresh(); }
+    if (!liveState) { status("Could not read the vault from testnet yet — wait a few seconds and retry."); return; }
     if (!walletApi.signTransaction)
       throw new Error("Varial API mismatch: signTransaction not available. Update Varial and reconnect.");
-    status("Preparing " + action + "…");
-    const S = await import("https://esm.sh/@stellar/stellar-sdk@17");
-    const rpc = new S.rpc.Server("https://soroban-testnet.stellar.org");
-    const addr = (a) => S.Address.fromString(a).toScVal();
-    const i128 = (usdcAmt) => S.nativeToScVal(BigInt(Math.round(usdcAmt * 1e7)), { type: "i128" });
-    const agent = $("agentInput").value.trim();
-    let args;
-    if (action === "deposit") args = [addr(walletAddress), i128(Number($("amountInput").value))];
-    else if (action === "withdraw") args = [addr(walletAddress), i128(Number($("amountInput").value))];
-    else if (action === "revoke") args = [addr(agent)];
-    else args = [
-      addr(agent),
-      i128(Number($("perTxInput").value)),
-      i128(Number($("dailyInput").value)),
-      S.nativeToScVal(BigInt(Math.floor(Date.now() / 1000) + 7 * 86400), { type: "u64" }),
-      S.xdr.ScVal.scvVec($("allowlistInput").value.split(",").map(x => addr(x.trim()))),
-    ];
-    const account = await rpc.getAccount(walletAddress);
-    const tx = new S.TransactionBuilder(account, {
-      fee: "1000000", networkPassphrase: S.Networks.TESTNET,
-    }).addOperation(new S.Contract(liveState.vault).call(action, ...args))
-      .setTimeout(120).build();
-    const prepared = await rpc.prepareTransaction(tx);
-    const signed = await walletApi.signTransaction(prepared.toXDR(), {
-      networkPassphrase: S.Networks.TESTNET, address: walletAddress,
+    if (!window.LeashOwnerCore)
+      throw new Error("Owner console library did not load. Reload the page and try again.");
+    actionBusy = true;
+    document.querySelectorAll("[data-action]").forEach(b => b.disabled = true);
+    const S = await loadSdk();
+    const result = await window.LeashOwnerCore.executeOwnerAction({
+      sdk: S,
+      rpc: window.__LEASH_RPC__ ?? undefined,
+      action,
+      vault: liveState.vault,
+      walletAddress,
+      ownerAddress: liveState.owner,
+      inputs: {
+        amount: $("amountInput").value,
+        perTxCap: $("perTxInput").value,
+        dailyCap: $("dailyInput").value,
+        agent: $("agentInput").value,
+        allowlist: $("allowlistInput").value,
+      },
+      onStatus: status,
+      sign: async (xdr) => {
+        const signed = await walletApi.signTransaction(xdr, {
+          networkPassphrase: S.Networks.TESTNET, address: walletAddress,
+        });
+        if (signed?.error) throw signed.error;
+        return typeof signed === "string"
+          ? signed : signed?.signedTxXdr ?? signed?.signedTransaction ?? null;
+      },
     });
-    if (signed?.error) throw signed.error;
-    const signedXdr = typeof signed === "string"
-      ? signed : signed?.signedTxXdr ?? signed?.signedTransaction ?? null;
-    if (!signedXdr) throw new Error("Varial returned no signed transaction.");
-    const sent = await rpc.sendTransaction(
-      S.TransactionBuilder.fromXDR(signedXdr, S.Networks.TESTNET));
-    if (sent.status === "ERROR") throw new Error("send failed: " + JSON.stringify(sent));
-    status(action + " submitted: " + sent.hash + " — refreshing…");
-    setTimeout(refresh, 6000);
+    status(label + (result.pending ? " submitted (still confirming): " : " confirmed ✓ ") +
+      result.hash + "\nExplorer: https://stellar.expert/explorer/testnet/tx/" + result.hash);
+    setTimeout(refresh, 3000);
   } catch (err) {
     status(isRejection(err)
-      ? action + " rejected in Varial."
-      : action + " failed: " + errMsg(err));
+      ? label + " rejected in Varial. Nothing was sent."
+      : label + " failed: " + errMsg(err) +
+        (err?.detail && !String(errMsg(err)).includes(String(err.detail).slice(0, 60))
+          ? "\nDetail: " + String(err.detail).slice(0, 300) : ""));
+  } finally {
+    actionBusy = false;
+    document.querySelectorAll("[data-action]").forEach(b => b.disabled = false);
   }
 }
 </script>
