@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Leash — Put your AI agent on a leash</title>
 <meta name="description" content="On-chain spending limits for AI agents that pay for APIs in USDC over x402 on Stellar." />
 <meta property="og:title" content="Leash — Put your AI agent on a leash" />
@@ -400,6 +400,102 @@
   @media(max-width:640px){table{min-width:0}td,th{padding:12px 8px;font-size:13px}
     .simcounts{grid-template-columns:1fr 1fr}.simcount .value{font-size:32px}
     #menuOverlay nav a{font-size:21px;padding:9px 0}}
+
+  /* ---- UX simplification + no-zoom (user request) ---- */
+  html,body{overflow-x:clip;max-width:100%;touch-action:manipulation}
+  body{overscroll-behavior-x:none}
+  input,select,textarea{font-size:16px!important}
+  .ux-hide{display:none!important}
+  .hero{padding:56px 0 56px}
+  h1{font-size:clamp(40px,9vw,76px)}
+  .sub{font-size:17px;line-height:1.55;max-width:560px}
+  .big-cta{font-size:17px;padding:18px 34px;min-height:56px}
+  .hero-note{margin-top:16px}.hero-note a{color:var(--muted);font-size:15px}
+  .datacard{margin-top:40px;padding:22px}
+  .tile{background:#fff!important;border:1px solid var(--line);min-height:0;padding:16px}
+  html[data-theme="dark"] .tile,body .tile{background:rgba(255,255,255,.06)!important;color:var(--text)}
+  html[data-theme="light"] .tile{background:#fff!important;color:var(--ink)}
+  .tile .value{font-size:28px}.tile .meter{background:rgba(127,127,127,.25)}.tile .meter i{background:var(--accent)}
+  .agent-details{margin-top:14px}.agent-details summary{cursor:pointer;font-weight:700;padding:12px 4px;min-height:48px}
+  .light,.activity{padding:64px 0}.marquee-band{padding-top:64px}
+  .light h2,.activity h2,.marquee-band h2{font-size:clamp(28px,5vw,42px)}
+  .role{background:#fff!important;border:1px solid var(--line-dark)}
+  .more-head{padding:56px 0 8px;text-align:center}
+  .more-head h2{font-size:clamp(28px,5vw,42px);letter-spacing:-.03em;margin:10px 0}
+  .more-head .lede{color:var(--muted);max-width:560px;margin:0 auto 22px;line-height:1.6}
+  .more-head .pill{min-height:52px}
+  .stepper{list-style:none;display:flex;gap:6px;padding:0;margin:28px 0 8px;flex-wrap:wrap}
+  .stepper li{flex:1 1 100px;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line-dark);
+    border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;color:#5a6066;min-height:44px}
+  .stepper li b{width:26px;height:26px;flex:none;border-radius:50%;background:#e8eae6;display:grid;place-items:center;color:var(--ink)}
+  .stepper li.now{border-color:var(--ink);color:var(--ink);box-shadow:0 0 0 2px var(--accent)}
+  .stepper li.now b{background:var(--accent)}
+  .stepper li.done{color:var(--ink)}.stepper li.done b{background:var(--mint)}
+  .step-now{font-weight:700;margin:10px 0 4px;min-height:1.5em}
+  .step-badge{display:inline-block;background:var(--accent);color:#000;font-weight:800;font-size:12px;
+    border-radius:999px;padding:5px 12px;margin-bottom:12px;text-transform:uppercase;letter-spacing:.08em}
+  .console{margin-top:20px}
+  .pill{min-height:48px}
+  details.more-tools{margin-top:20px;background:#fff;border:1px solid var(--line-dark);border-radius:24px;padding:8px 20px 20px}
+  details.more-tools>summary{cursor:pointer;font-weight:800;font-size:19px;padding:16px 0;list-style:none}
+  details.more-tools>summary small{display:block;font-weight:500;font-size:14px;color:#5a6066;margin-top:4px}
+  .mobile-cta{display:none}
+  header .pill{min-height:0}
+  #menuOverlay nav a span:last-child{font-family:inherit;font-size:inherit;letter-spacing:-.02em;color:inherit;text-transform:none}
+  @media(max-width:640px){
+    body{padding-bottom:76px}
+    .wrap{padding:0 18px}
+    header .wrap{gap:6px}.logo{font-size:18px}
+    #menuBtn{padding:8px 12px}
+    .hero{padding:40px 0 44px}
+    .cta .pill{width:100%;max-width:none}
+    .tiles{grid-template-columns:1fr 1fr;gap:10px}
+    .tile .value{font-size:24px}.tile .note{font-size:12px}
+    .datacard{padding:16px;border-radius:22px}
+    .light,.activity{padding:48px 0}
+    .stepper li{flex-basis:calc(50% - 6px)}
+    .mobile-cta{display:block;position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));
+      z-index:48;background:var(--accent);color:#000;text-align:center;font-weight:800;font-size:16px;
+      padding:16px;border-radius:999px;text-decoration:none;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+    #menuOverlay nav a{font-size:22px;padding:14px 0}
+    .menu-card{display:none}
+  }
+
+  /* ---- App-like tabs, minimal scroll (user: hates scrolling) ---- */
+  .app-tabs{position:sticky;top:68px;z-index:47;display:flex;gap:8px;justify-content:center;
+    padding:10px 18px;background:rgba(10,13,16,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  html[data-theme="light"] .app-tabs{background:rgba(244,246,243,.92)}
+  .app-tabs button{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;
+    padding:10px 22px;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit;min-height:48px;
+    display:flex;align-items:center;gap:8px}
+  .app-tabs button[aria-pressed="true"]{background:var(--accent);color:#000;border-color:var(--accent)}
+  .tab-ico{font-size:16px;line-height:1}
+  .hero{padding:36px 0 40px}
+  #how{padding:40px 0 48px}
+  @media(max-width:640px){
+    body{padding-bottom:84px}
+    .app-tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:49;gap:4px;
+      padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-bottom:0;border-top:1px solid var(--line)}
+    .app-tabs button{flex:1;flex-direction:column;gap:2px;padding:8px 4px;font-size:12px;border:0;border-radius:16px;min-height:56px}
+    .mobile-cta{display:none!important}
+    .hero{padding:28px 0 32px}
+    h1{font-size:38px}
+    .sub{font-size:16px}
+  }
+
+  @media(max-width:640px){
+    .wordmark{display:none}
+    footer.site{padding:36px 0 0}
+    .steps{gap:10px;margin-top:24px}
+    .step{padding:18px}.step .big-num{font-size:28px}.step h3{font-size:18px;margin:6px 0}
+    .payrow:nth-child(n+6){display:none}
+    .datacard footer{font-size:10px}
+  }
+  details.more-sec{border-bottom:1px solid var(--line)}
+  details.more-sec>summary{cursor:pointer;font-weight:800;font-size:19px;padding:20px 18px;list-style:none;
+    display:flex;justify-content:space-between;align-items:center;min-height:60px}
+  details.more-sec>summary::after{content:"+";font-size:24px;color:var(--accent)}
+  details.more-sec[open]>summary::after{content:"–"}
 </style>
 </head>
 <body>
@@ -410,32 +506,35 @@
     <span class="badge hide-mobile"><b>●</b> Stellar testnet · live data</span>
     <button class="togglebtn" id="langBtn" aria-label="Toggle language EN/ID">ID</button>
     <button class="togglebtn" id="themeBtn" aria-label="Toggle light/dark theme">Light</button>
-    <a class="pill primary small" href="#console">Owner console</a>
+    <a class="pill primary small" href="#console" data-i18n="startBtn">Start</a>
   </div>
 </div>
 </header>
 <div id="menuOverlay"><div class="wrap">
   <nav>
-    <a href="#policy"><span>01</span>Live allowance</a>
-    <a href="#how"><span>02</span>How it works</a>
-    <a href="#activity"><span>03</span>Recent payments</a>
-    <a href="#analytics"><span>04</span>Spending charts</a>
-    <a href="#simulate"><span>05</span>Try new limits safely</a>
-    <a href="#human"><span>06</span>For kids &amp; employees</a>
-    <a href="#reports"><span>07</span>Reports &amp; shop trust</a>
-    <a href="#console"><span>08</span>Owner console</a>
-    <a href="#status"><span>09</span>Status</a>
-    <a href="#guides"><span>10</span>Guides &amp; public data</a>
-    <a href="#faq"><span>11</span>Questions</a>
+    <a href="#console"><span>01</span><span data-i18n="navStart">Start — make my box</span></a>
+    <a href="#how"><span>02</span><span data-i18n="navHow">How it works</span></a>
+    <a href="#policy"><span>03</span><span data-i18n="navDemo">Live demo</span></a>
+    <a href="#console"><span>04</span><span data-i18n="navRules">My money &amp; rules</span></a>
+    <a href="#more"><span>05</span><span data-i18n="navMore">More features</span></a>
+    <a href="#faq"><span>06</span><span data-i18n="navFaq">Questions</span></a>
   </nav>
   <div class="menu-card">
     <span class="badge"><b>Demo</b> · testnet USDC</span>
     <p>Leash gives a robot (AI agent) pocket money with rules it cannot break.
     Every number here is real test money, read live — nothing is made up.</p>
-    <a class="pill primary small" href="#how">How it works</a>
+    <a class="pill primary small" href="#console" data-i18n="navStart">Start — make my box</a>
   </div>
 </div></div>
 
+<nav class="app-tabs" aria-label="Main">
+  <button data-view="home" aria-pressed="true"><span class="tab-ico">⌂</span><span data-i18n="tabHome">Home</span></button>
+  <button data-view="vault" aria-pressed="false"><span class="tab-ico">▣</span><span data-i18n="tabVault">My vault</span></button>
+  <button data-view="activity" aria-pressed="false"><span class="tab-ico">≡</span><span data-i18n="tabActivity">Activity</span></button>
+  <button data-view="more" aria-pressed="false"><span class="tab-ico">•••</span><span data-i18n="tabMore">More</span></button>
+</nav>
+<div id="activityView" hidden></div>
+<div id="moreView" hidden></div>
 <section class="hero"><div class="wrap">
   <div class="eyebrow" data-i18n="heroEyebrow">Pocket money for robots · test money, real rules</div>
   <h1 data-i18n="heroTitle">Put your AI agent<br/><span class="grad">on a leash.</span></h1>
@@ -444,9 +543,9 @@
   and which shops it may pay. The robot can shop on its own, but it can never break
   your rules, and you can stop it at any moment.</p>
   <div class="cta">
-    <a class="pill primary" href="#how" data-i18n="heroCta1">How it works</a>
-    <a class="pill ghost" href="#policy" data-i18n="heroCta2">See the live allowance</a>
+    <a class="pill primary big-cta" href="#console" data-i18n="heroCta1">Create my vault — free test money</a>
   </div>
+  <p class="hero-note"><a href="#how" data-i18n="heroCta2">First time? See how it works (30 seconds)</a></p>
 
   <div class="datacard" id="policy">
     <div class="row">
@@ -459,7 +558,8 @@
       <div class="tile loading" style="background:var(--periwinkle)"><div class="label">Vault balance</div><div class="value" id="tileBalance">—</div><div class="note">testnet USDC, shared pool</div></div>
       <div class="tile loading" style="background:var(--pink)"><div class="label">Active policies</div><div class="value" id="tileActive">—</div><div class="note" id="tileActiveNote">revoke is per-agent</div></div>
     </div>
-    <div class="agentlist" id="agentList"><div class="empty">Loading agents from chain…</div></div>
+    <details class="agent-details"><summary data-i18n="demoRobots">See the demo robots</summary><div class="agentlist" id="agentList"><div class="empty">Loading agents from chain…</div></div>
+    </details>
     <footer>
       <span>Vault <a id="vaultLink" href="#" target="_blank" rel="noreferrer">—</a></span>
       <span id="latestPayment">Latest payment · —</span>
@@ -469,7 +569,7 @@
   </div>
 </div></section>
 
-<section class="reveal manifesto"><div class="wrap">
+<section class="reveal manifesto ux-hide" aria-hidden="true"><div class="wrap">
   <p>An agent with a funded key can spend until the balance is gone.
   <span>Today's caps live in the agent's own code — a prompt-injected agent can ignore them.
   Leash moves the limit into a contract none of the parties can argue with.</span></p>
@@ -500,6 +600,14 @@
     real value — so everything here is safe to try.</p></details>
 </div></section>
 
+<section class="more-head" id="more"><div class="wrap">
+  <div class="eyebrow" data-i18n="moreEyebrow">Optional</div>
+  <h2 data-i18n="moreTitle">More features</h2>
+  <p class="lede" data-i18n="moreLede">Everything below is extra. You do not need it to start.
+  Open it only when you want charts, reports, shop lists, or developer guides.</p>
+  <button class="pill primary" id="moreToggle" aria-expanded="false" data-i18n="moreShow">Show more features</button>
+</div></section>
+<div id="moreFeatures" hidden>
 <section class="reveal light" id="roles" style="padding-top:0"><div class="wrap">
   <div class="eyebrow">Who does what</div>
   <h2>You, your robot,<br/>the shop, the rule keeper.</h2>
@@ -730,6 +838,7 @@
   </div>
 </div></section>
 
+</div>
 <section class="reveal light" id="console"><div class="wrap">
   <div class="eyebrow" data-i18n="consoleEyebrow">Owner console</div>
   <h2 data-i18n="consoleTitle">Your money.<br/>Your rules.</h2>
@@ -744,9 +853,17 @@
   the numbers at the top of this page come from a shared <b>demo</b> safe box that
   belongs to the Leash team — you can look, but you cannot spend from it or put money
   in it. Press <b>“Create my vault”</b> to get <b>your own</b> box that only you control.</div>
+  <ol class="stepper" id="consoleStepper" aria-label="Setup steps">
+    <li data-step="1"><b>1</b><span data-i18n="stepConnect">Connect wallet</span></li>
+    <li data-step="2"><b>2</b><span data-i18n="stepCreate">Create my box</span></li>
+    <li data-step="3"><b>3</b><span data-i18n="stepMoney">Add money</span></li>
+    <li data-step="4"><b>4</b><span data-i18n="stepRules">Set rules</span></li>
+    <li data-step="5"><b>5</b><span data-i18n="stepDone">Done</span></li>
+  </ol>
+  <p class="step-now" id="stepNow" aria-live="polite"></p>
   <div class="console">
     <div class="panel">
-      <h3 data-i18n="walletTitle">Your wallet &amp; safe box</h3>
+      <div class="step-badge" data-i18n="steps12">Steps 1–2</div><h3 data-i18n="walletTitle">Your wallet &amp; safe box</h3>
       <p id="walletState" aria-live="polite">Varial not connected yet.</p>
       <div class="btnrow">
         <button class="pill dark" id="connectBtn" data-i18n="connectBtn">Connect Varial</button>
@@ -779,7 +896,7 @@
       <div id="ownerStatus" aria-live="polite"></div>
     </div>
     <div class="panel dark">
-      <h3 data-i18n="rulesTitle">Money &amp; rules</h3>
+      <div class="step-badge" data-i18n="steps34">Steps 3–4</div><h3 data-i18n="rulesTitle">Money &amp; rules</h3>
       <p data-i18n="rulesBody">Amounts are test dollars — decimals with , or . both work (0,10 = 0.10).
       Saving rules also switches a stopped robot back on; other robots are untouched.
       Payments bigger than your “ask me first” line wait for your OK below.</p>
@@ -829,6 +946,8 @@
     </div>
   </div>
 
+  <details class="more-tools" id="moreTools">
+    <summary><span data-i18n="moreTools">More tools (optional)</span><small data-i18n="moreToolsSub">Approvals, extra safety, team, refunds — open only if you need them</small></summary>
   <div class="panel" style="margin-top:16px" id="approvalInbox">
     <h3 data-i18n="inboxTitle">Payments waiting for your OK</h3>
     <p id="inboxNote">Payments bigger than a robot's “ask me first” line wait here. Only
@@ -1017,7 +1136,8 @@
     </div>
   </div>
 
-  <div style="margin-top:96px">
+  </details>
+  <div style="margin-top:48px">
     <div class="eyebrow">Pricing</div>
     <h2>No subscriptions.<br/>Open source.</h2>
     <div class="pricing">
@@ -1045,7 +1165,7 @@
     </div>
   </div>
 
-  <div class="faq" id="faq" style="margin-top:96px">
+  <div class="faq" id="faq" style="margin-top:48px">
     <div>
       <div class="eyebrow">Questions</div>
       <h2>Answered<br/>plainly.</h2>
@@ -1081,7 +1201,7 @@
   <div class="eyebrow">Stellar Hacks: Full Orbit</div>
   <h2>Give your agent an allowance,<br/>not your wallet.</h2>
   <p class="lede">Live on Stellar testnet. Every number on this page is read from the vault contract.</p>
-  <a class="pill primary" href="#policy">Back to live policy</a>
+  <a class="pill primary" href="#console" data-i18n="heroCta1">Create my vault — free test money</a>
   <div class="wordmark">leash</div>
   <div class="bottombar">
     <span>Leash · testnet demo · MIT</span>
@@ -1089,6 +1209,7 @@
   </div>
 </div></footer>
 
+<a class="mobile-cta" href="#console" data-i18n="heroCta1">Create my vault — free test money</a>
 <script src="/owner-core.js"></script>
 <script src="/phase9-core.js"></script>
 <script>
@@ -1711,7 +1832,7 @@ const I18N = {
   en: { menu:"Menu", ownerConsole:"Owner console",
     heroEyebrow:"Pocket money for robots · test money, real rules",
     heroSub:"Think of Leash as pocket money for a robot. You put money in a safe box and set simple rules — how much it may spend each time, how much per day, and which shops it may pay. The robot can shop on its own, but it can never break your rules, and you can stop it at any moment.",
-    heroCta1:"How it works", heroCta2:"See the live allowance",
+    heroCta1:"Create my vault — free test money", heroCta2:"First time? See how it works (30 seconds)", startBtn:"Start", navStart:"Start — make my box", navHow:"How it works", navDemo:"Live demo", navRules:"My money & rules", navMore:"More features", navFaq:"Questions", demoRobots:"See the demo robots", moreEyebrow:"Optional", moreTitle:"More features", moreLede:"Everything below is extra. You do not need it to start. Open it only when you want charts, reports, shop lists, or developer guides.", moreShow:"Show more features", moreHide:"Hide more features", moreTools:"More tools (optional)", moreToolsSub:"Approvals, extra safety, team, refunds — open only if you need them", stepConnect:"Connect wallet", stepCreate:"Create my box", stepMoney:"Add money", stepRules:"Set rules", stepDone:"Done", steps12:"Steps 1–2", steps34:"Steps 3–4", tabHome:"Home", tabVault:"My vault", tabActivity:"Activity", tabMore:"More",
     howEyebrow:"How it works", howTitle:"Three simple steps.",
     howLede:"No bank account, no card for the robot. Just a safe box of money and rules that are checked automatically, every single payment.",
     step1Title:"You set the allowance",
@@ -1742,7 +1863,7 @@ const I18N = {
   id: { menu:"Menu", ownerConsole:"Konsol pemilik",
     heroEyebrow:"Uang saku untuk robot · uang tes, aturan sungguhan",
     heroSub:"Anggap Leash seperti uang saku untuk robot. Kamu memasukkan uang ke kotak aman dan membuat aturan sederhana — berapa banyak boleh belanja sekali, berapa per hari, dan toko mana saja yang boleh dibayar. Robot bisa belanja sendiri, tapi tidak akan pernah bisa melanggar aturanmu, dan kamu bisa menghentikannya kapan saja.",
-    heroCta1:"Cara kerjanya", heroCta2:"Lihat uang saku langsung",
+    heroCta1:"Buat kotakku — uang tes gratis", heroCta2:"Baru pertama kali? Lihat cara kerjanya (30 detik)", startBtn:"Mulai", navStart:"Mulai — buat kotakku", navHow:"Cara kerjanya", navDemo:"Demo langsung", navRules:"Uang & aturanku", navMore:"Fitur lainnya", navFaq:"Pertanyaan", demoRobots:"Lihat robot demo", moreEyebrow:"Opsional", moreTitle:"Fitur lainnya", moreLede:"Semua di bawah ini tambahan. Kamu tidak membutuhkannya untuk mulai. Buka hanya kalau mau grafik, laporan, daftar toko, atau panduan developer.", moreShow:"Tampilkan fitur lainnya", moreHide:"Sembunyikan fitur lainnya", moreTools:"Alat lainnya (opsional)", moreToolsSub:"Persetujuan, keamanan ekstra, tim, refund — buka hanya kalau perlu", stepConnect:"Hubungkan dompet", stepCreate:"Buat kotakku", stepMoney:"Tambah uang", stepRules:"Atur aturan", stepDone:"Selesai", steps12:"Langkah 1–2", steps34:"Langkah 3–4", tabHome:"Beranda", tabVault:"Kotakku", tabActivity:"Aktivitas", tabMore:"Lainnya",
     howEyebrow:"Cara kerjanya", howTitle:"Tiga langkah sederhana.",
     howLede:"Tanpa rekening bank, tanpa kartu untuk robot. Cukup kotak uang yang aman dan aturan yang diperiksa otomatis di setiap pembayaran.",
     step1Title:"Kamu menentukan uang sakunya",
@@ -2204,6 +2325,120 @@ document.querySelectorAll("[data-human]").forEach(btn =>
   }));
 
 
+</script>
+
+<script>
+// UX simplification: more-features toggle, hash opening, guided stepper, no pinch zoom
+(function(){
+  const more=document.getElementById('moreFeatures'), btn=document.getElementById('moreToggle');
+  const setMore=(open)=>{ if(!more||!btn) return; more.hidden=!open; btn.setAttribute('aria-expanded',String(open));
+    btn.textContent = open ? (document.documentElement.lang==='id'?'Sembunyikan fitur lainnya':'Hide more features')
+                           : (document.documentElement.lang==='id'?'Tampilkan fitur lainnya':'Show more features'); };
+  btn?.addEventListener('click',()=>setMore(more.hidden));
+  const openForHash=()=>{ const id=location.hash.slice(1); if(!id) return;
+    const el=document.getElementById(id); if(!el) return;
+    if(more && more.contains(el)) setMore(true);
+    const tools=document.getElementById('moreTools');
+    if(tools && tools.contains(el)) tools.open=true;
+    setTimeout(()=>el.scrollIntoView({behavior:'instant',block:'start'}),60); };
+  window.addEventListener('hashchange',openForHash); openForHash();
+  // stepper reflects wallet/vault state text
+  const now=document.getElementById('stepNow');
+  const updateSteps=()=>{
+    const wallet=(document.getElementById('walletState')?.textContent||'');
+    const banner=(document.getElementById('vaultBanner')?.textContent||'');
+    const connected=/Connected|Tersambung|G[A-Z2-7]{10}/.test(wallet) && !/not connected|belum/i.test(wallet);
+    const mine=/your own|YOUR|kotakmu|milikmu/i.test(banner) && !/DEMO/.test(banner);
+    const current = !connected?1 : !mine?2 : 3;
+    document.querySelectorAll('#consoleStepper li').forEach(li=>{
+      const n=+li.dataset.step; li.classList.toggle('done',n<current); li.classList.toggle('now',n===current); });
+    if(now){ const id=document.documentElement.lang==='id';
+      now.textContent = current===1 ? (id?'Sekarang: Langkah 1 — hubungkan dompet Varial.':'Now: Step 1 — connect your Varial wallet.')
+        : current===2 ? (id?'Sekarang: Langkah 2 — buat kotakmu sendiri.':'Now: Step 2 — create your own box.')
+        : (id?'Kotakmu siap. Langkah 3 tambah uang, lalu Langkah 4 atur aturan.':'Your box is ready. Step 3 add money, then Step 4 set rules.'); }
+  };
+  const obs=new MutationObserver(updateSteps);
+  ['walletState','vaultBanner'].forEach(id=>{const e=document.getElementById(id); if(e) obs.observe(e,{childList:true,characterData:true,subtree:true});});
+  document.getElementById('langBtn')?.addEventListener('click',()=>setTimeout(()=>{updateSteps(); setMore(!more.hidden);},50));
+  updateSteps();
+  // user asked: no pinch zoom / page shifting
+  const mcta=document.querySelector('.mobile-cta'), heroCta=document.querySelector('.big-cta');
+  if(mcta&&heroCta&&'IntersectionObserver' in window){
+    new IntersectionObserver(es=>{mcta.style.display=es[0].isIntersecting?'none':'';}).observe(heroCta); }
+  document.addEventListener('gesturestart' ,e=>e.preventDefault(),{passive:false});
+  document.addEventListener('touchmove',e=>{ if(e.touches && e.touches.length>1) e.preventDefault(); },{passive:false});
+})();
+</script>
+
+<script>
+// App-like tab views: Home / My vault / Activity / More — minimal scrolling
+(function(){
+  const $id=(i)=>document.getElementById(i);
+  const activityView=$id('activityView'), moreView=$id('moreView');
+  // regroup existing sections into views (functionality untouched)
+  ['activity','analytics'].forEach(id=>{const e=$id(id); if(e) activityView.appendChild(e);});
+  const moreHead=$id('more'), moreFeat=$id('moreFeatures');
+  if(moreHead) moreView.appendChild(moreHead);
+  if(moreFeat){ moreFeat.hidden=false; moreView.appendChild(moreFeat); const t=$id('moreToggle'); if(t) t.hidden=true; }
+  const faq=$id('faq'); if(faq) moreView.appendChild(faq);
+  const pricing=document.querySelector('.pricing')?.parentElement;
+  if(pricing) moreView.insertBefore(pricing, faq||null);
+  [pricing,faq].forEach(el=>{ if(!el) return; const d=document.createElement('details');
+    d.className='more-sec'; const sum=document.createElement('summary');
+    sum.textContent = el===faq ? 'Questions' : 'Pricing';
+    el.before(d); d.appendChild(sum); d.appendChild(el); });
+  // More = index of expanders, not an endless scroll
+  if(moreFeat){ [...moreFeat.querySelectorAll(':scope > section')].forEach(sec=>{
+    const d=document.createElement('details'); d.className='more-sec';
+    const h=sec.querySelector('h2'); const sum=document.createElement('summary');
+    sum.textContent=(h?h.innerHTML.replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim():sec.id)||'Section';
+    sec.before(d); d.appendChild(sum); d.appendChild(sec);
+    sec.classList.add('in'); sec.style.padding='24px 0';
+  }); }
+  const views={
+    home:[document.querySelector('.hero'),$id('how')],
+    vault:[$id('console')],
+    activity:[activityView],
+    more:[moreView],
+  };
+  const footer=document.querySelector('footer.site');
+  let current='home';
+  function show(view,scroll=true){
+    if(!views[view]) view='home'; current=view;
+    Object.entries(views).forEach(([k,els])=>els.forEach(e=>{ if(e) e.hidden = k!==view; }));
+    if(footer) footer.hidden = !(view==='home'||view==='more');
+    document.querySelectorAll('.app-tabs button').forEach(b=>
+      b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+    if(scroll) window.scrollTo({top:0,behavior:'instant'});
+  }
+  document.querySelectorAll('.app-tabs button').forEach(b=>
+    b.addEventListener('click',()=>{ show(b.dataset.view); history.replaceState(null,'','#'+b.dataset.view); }));
+  const hashView=()=>{
+    const h=location.hash.slice(1);
+    if(['home','vault','activity','more'].includes(h)) return h;
+    if(h==='console') return 'vault';
+    if(['activity','analytics'].includes(h)) return 'activity';
+    if(h==='how'||h==='policy'||h==='') return 'home';
+    return 'more';
+  };
+  window.addEventListener('hashchange',()=>{
+    const v=hashView(); show(v,false);
+    const el=$id(location.hash.slice(1));
+    if(el && !['home','vault','activity','more'].includes(location.hash.slice(1)))
+      setTimeout(()=>el.scrollIntoView({behavior:'instant'}),60);
+    else window.scrollTo({top:0,behavior:'instant'});
+  });
+  // in-page anchor clicks switch views too
+  document.addEventListener('click',e=>{
+    const a=e.target.closest('a[href^="#"]'); if(!a) return;
+    const h=a.getAttribute('href').slice(1); if(!h) return;
+    const v=['console'].includes(h)?'vault':['activity','analytics'].includes(h)?'activity':
+      ['how','policy'].includes(h)?'home':['home','vault','activity','more'].includes(h)?h:'more';
+    show(v,false);
+  });
+  show(hashView(),false);
+  window.__leashShowView=show;
+})();
 </script>
 </body>
 </html>
