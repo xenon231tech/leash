@@ -6,6 +6,14 @@ export const RPC_URL = process.env.SOROBAN_RPC_URL ?? "https://soroban-testnet.s
 export const USDC_CONTRACT =
   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 export const USDC_DECIMALS = 7;
+// Demo vault v3 (deployment.json / deployment-v3.json): approval
+// threshold + owner inbox, office hours UTC, category caps.
+export const DEMO_VAULT = "CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR";
+export const VAULT_WASM_HASH =
+  "dc3dcbc65002d62efd57b57dd4cebcfa92a1da1ec1891c41de2bdcafab80f186";
+// Second-asset vault: same contract family, still v2 wasm — label it.
+export const EURC_VAULT = "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD";
+export const EURC_CONTRACT = "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ";
 export const rpc = new StellarSdk.rpc.Server(RPC_URL);
 
 export const addrScVal = (address) => StellarSdk.Address.fromString(address).toScVal();
@@ -50,6 +58,17 @@ export function policyView(policy) {
     dailyCapUsdc: fmtUsdc(p.daily_cap),
     spentTodayStroops: spentEffective.toString(),
     spentTodayUsdc: fmtUsdc(spentEffective),
+    // v3 fields (absent on v2 policies -> safe defaults)
+    approvalThresholdStroops: String(p.approval_threshold ?? "0"),
+    approvalThresholdUsdc: fmtUsdc(p.approval_threshold ?? 0),
+    hoursEnabled: Boolean(p.hours_enabled),
+    startHour: Number(p.start_hour ?? 0),
+    endHour: Number(p.end_hour ?? 0),
+    categoryCaps: (p.category_caps ?? []).map((c) => ({
+      category: c.category,
+      dailyCapStroops: String(c.daily_cap),
+      dailyCapUsdc: fmtUsdc(c.daily_cap),
+    })),
     status: p.revoked
       ? "revoked"
       : Number(p.expiry) * 1000 <= Date.now()
@@ -58,10 +77,60 @@ export function policyView(policy) {
   };
 }
 
+/** Normalize a PendingPayment enum status from scValToNative. */
+export function pendingStatusName(status) {
+  if (typeof status === "string") return status;
+  if (Array.isArray(status)) return String(status[0] ?? "Pending");
+  if (status && typeof status === "object") return Object.keys(status)[0] ?? "Pending";
+  return "Pending";
+}
+
+export function pendingView(pending) {
+  const p = jsonSafe(pending);
+  return {
+    id: String(p.id),
+    agent: p.agent,
+    merchant: p.merchant,
+    amountStroops: String(p.amount),
+    amountUsdc: fmtUsdc(p.amount),
+    createdAt: Number(p.created_at),
+    expiresAt: Number(p.expires_at),
+    status: pendingStatusName(p.status),
+  };
+}
+
+/** Owner approval inbox (v3 get_pending_payments). Best-effort: a v2
+ *  vault has no such method, so callers get [] plus the error note
+ *  instead of a broken state response. */
+export async function getPendingApprovals(vaultId, sourceAddress) {
+  try {
+    const pending = await simulateRead(vaultId, "get_pending_payments", [], sourceAddress);
+    return { pendingApprovals: (pending ?? []).map(pendingView) };
+  } catch (err) {
+    return { pendingApprovals: [], pendingApprovalsError: String(err?.message ?? err).slice(0, 200) };
+  }
+}
+
+/** Merchant -> category map for every merchant on some allowlist
+ *  (v3 get_merchant_category). Best-effort per merchant. */
+export async function getMerchantCategories(vaultId, agents, sourceAddress) {
+  const merchants = [...new Set(agents.flatMap((a) => a.policy?.allowlist ?? []))];
+  const entries = await Promise.all(merchants.map(async (merchant) => {
+    try {
+      const category = await simulateRead(
+        vaultId, "get_merchant_category", [addrScVal(merchant)], sourceAddress);
+      return [merchant, category ?? null];
+    } catch {
+      return [merchant, null];
+    }
+  }));
+  return Object.fromEntries(entries);
+}
+
 /** Live multi-agent vault state for dashboards. All values on-chain:
  *  balance, owner, and every registered agent with its own policy
  *  (one get_all_policies call). */
-export async function getVaultState(vaultId, sourceAddress) {
+export async function getVaultState(vaultId, sourceAddress, opts = {}) {
   const [balance, allPolicies, owner, latest] = await Promise.all([
     simulateRead(vaultId, "balance", [], sourceAddress),
     simulateRead(vaultId, "get_all_policies", [], sourceAddress),
@@ -72,9 +141,19 @@ export async function getVaultState(vaultId, sourceAddress) {
     address,
     policy: policyView(policy),
   }));
+  const [{ pendingApprovals, pendingApprovalsError }, merchantCategories] =
+    await Promise.all([
+      getPendingApprovals(vaultId, sourceAddress),
+      getMerchantCategories(vaultId, agents, sourceAddress),
+    ]);
   return {
     network: "stellar:testnet",
     vault: vaultId,
+    vaultVersion: opts.version ?? (vaultId === DEMO_VAULT ? 3 : null),
+    wasmHash: vaultId === DEMO_VAULT ? VAULT_WASM_HASH : null,
+    pendingApprovals,
+    ...(pendingApprovalsError ? { pendingApprovalsError } : {}),
+    merchantCategories,
     owner,
     token: USDC_CONTRACT,
     balanceStroops: balance.toString(),

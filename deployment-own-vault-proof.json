@@ -1,0 +1,22 @@
+{
+  "network": "stellar:testnet",
+  "note": "Create-my-vault proof via dashboard/owner-core.js (browser code path). Fresh keypair secret was never stored; testnet dust only.",
+  "freshOwner": "GAWBP5E3SVSZHYFE6S62RFL6J4E7VPQAOQDUYU3TQ7OXS5UNLD2LGDMY",
+  "wasmHash": "dc3dcbc65002d62efd57b57dd4cebcfa92a1da1ec1891c41de2bdcafab80f186",
+  "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "agent": "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M",
+  "merchant": "GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD",
+  "txs": {
+    "trustline": "73af8dfd90f3e9fec91877c99a775b8598cc5407f49dc9579818260249f7b8fd",
+    "fundTransfer": "e57caf087d2ad2c95ba20f98e4ad60adc40f91ab0b0ddac34d319bb3bce07e4c",
+    "createVault": "ba1c2bcd0719379ce36b76df9c28c8837f198a483d495309fed1a78c01a9bd45",
+    "deposit": "4c8aa260fa5511e28c653f2b553e7d5ac99a44fa3c248e220c60647bdb1c09c0",
+    "setPolicyV3": "d007c5e2981808bcb1ea1696cec16a0141780c3968074f5398d4cfa29ecf3556",
+    "revoke": "347b114ecfccc7a9ade135ede51f1adf87934f05f6164972d1072b5643618df2",
+    "withdraw": "da3f100ee88179824a81f597f13f7b43dfdf0f9717fffa2cf4c0f70c325d709e",
+    "returnTransfer": "e9f9ece13f6fa113cebf6043d28da6fcd02907b8720a635e106bf90e075eae52"
+  },
+  "vaultContractId": "CCB7AXRO3SG6YB657HZZV67ZCEVEQCUWHGJZOGXCTKUFORHL5I3HPUPS",
+  "depositUsdc": "0.25",
+  "provedAt": "2026-12-13T04:00:22.052Z"
+}

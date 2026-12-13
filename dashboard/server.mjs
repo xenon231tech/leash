@@ -30,13 +30,15 @@ async function state() {
           simulateRead(EURC_VAULT, "get_all_policies", [], deployment.owner),
         ]);
         return {
+          vaultVersion: 2,
+          versionNote: "EURC vault still runs vault v2 (no approval inbox / office hours / category caps)",
           asset: "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO",
           token: EURC_TOKEN, vault: EURC_VAULT,
           balanceStroops: balance.toString(), balanceEurc: fmtUsdc(balance),
           agents: (allPolicies ?? []).map(([address, policy]) => ({ address, policy: policyView(policy) })),
         };
       } catch (err) {
-        return { vault: EURC_VAULT, token: EURC_TOKEN, error: String(err?.message ?? err) };
+        return { vault: EURC_VAULT, vaultVersion: 2, token: EURC_TOKEN, error: String(err?.message ?? err) };
       }
     })(),
   ]);

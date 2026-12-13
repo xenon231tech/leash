@@ -1,6 +1,7 @@
 // Leash owner-action core: shared by the browser owner console and the
-// Node proof script (scripts/prove-owner-actions.mjs), so the exact code
-// path the browser uses is what gets proven on testnet.
+// Node proof scripts (scripts/prove-owner-actions.mjs,
+// scripts/prove-create-vault.mjs), so the exact code path the browser
+// uses is what gets proven on testnet.
 //
 // Why this file exists (2026-12-13 deposit bug): the page loaded
 // @stellar/stellar-sdk from esm.sh, which splits the SDK into dozens of
@@ -9,13 +10,37 @@
 // The dashboard now ships the official single-file browser bundle
 // same-origin (dashboard/vendor/stellar-sdk.min.js, pinned 17.5.0) and
 // this core feature-detects the SDK shape before touching it.
+//
+// Phase 7 (vault v3): create_vault (deploy your own vault from the
+// uploaded v3 WASM), set_policy_v3 (approval threshold, office hours
+// UTC, per-category daily caps), approve_payment / reject_payment
+// (owner approval inbox), set_merchant_category. Plus a context guard:
+// depositing into the shared DEMO vault is blocked for non-owners
+// pre-sign (funds there are not withdrawable by a visitor) — create
+// your own vault instead. The demo owner key is unaffected.
 (function (global) {
   "use strict";
 
   var DECIMALS = 7;
   var RPC_URL = "https://soroban-testnet.stellar.org";
-  var OWNER_ONLY = { withdraw: true, set_policy: true, revoke: true };
-  var ACTIONS = ["deposit", "withdraw", "set_policy", "revoke"];
+  // Vault v3 (deployment-v3.json / deployment.json). The EURC vault
+  // still runs v2 and is read-only in the dashboard.
+  var DEMO_VAULT = "CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR";
+  var VAULT_WASM_HASH = "dc3dcbc65002d62efd57b57dd4cebcfa92a1da1ec1891c41de2bdcafab80f186";
+  var USDC_CONTRACT = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+  var OWNER_ONLY = {
+    withdraw: true, set_policy: true, set_policy_v3: true, revoke: true,
+    approve_payment: true, reject_payment: true, set_merchant_category: true,
+  };
+  var ACTIONS = ["deposit", "withdraw", "set_policy", "set_policy_v3", "revoke",
+    "create_vault", "approve_payment", "reject_payment", "set_merchant_category"];
+  var ACTION_LABELS = {
+    deposit: "Deposit", withdraw: "Withdraw", set_policy: "Set policy",
+    set_policy_v3: "Set policy", revoke: "Revoke agent",
+    create_vault: "Create my vault", approve_payment: "Approve payment",
+    reject_payment: "Reject payment", set_merchant_category: "Set merchant category",
+  };
+  var CATEGORY_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 
   function friendlyError(message, detail) {
     var e = new Error(message);
@@ -28,11 +53,16 @@
   // Accepts Indonesian decimal comma ("0,10" -> 0.10), dot decimal
   // ("0.10"), and grouped forms ("1.000,50" / "1,000.50"). Rejects
   // empty, zero/negative, >7 decimal places, and junk — with a clear
-  // message, before any signing prompt.
-  function parseAmountToStroops(raw, label) {
+  // message, before any signing prompt. opts.allowZero permits 0
+  // (approval threshold: 0 = disabled).
+  function parseAmountToStroops(raw, label, opts) {
     label = label || "Amount";
+    var allowZero = Boolean(opts && opts.allowZero);
     var s = String(raw == null ? "" : raw).trim().replace(/\s+/g, "");
-    if (!s) throw friendlyError(label + " is empty. Enter an amount, e.g. 5 or 0,10.");
+    if (!s) {
+      if (allowZero) return 0n;
+      throw friendlyError(label + " is empty. Enter an amount, e.g. 5 or 0,10.");
+    }
     if (/^-/.test(s)) throw friendlyError(label + " must be more than zero.");
     var hasComma = s.indexOf(",") !== -1;
     var hasDot = s.indexOf(".") !== -1;
@@ -55,7 +85,7 @@
     if (frac.length > DECIMALS)
       throw friendlyError(label + " has too many decimal places (max " + DECIMALS + " for USDC).");
     var stroops = BigInt(parts[0]) * 10000000n + BigInt((frac + "0000000").slice(0, DECIMALS) || "0");
-    if (stroops <= 0n) throw friendlyError(label + " must be more than zero.");
+    if (stroops <= 0n && !allowZero) throw friendlyError(label + " must be more than zero.");
     if (stroops > 1000000n * 10000000n)
       throw friendlyError(label + " is over the console safety limit of 1,000,000 USDC.");
     return stroops;
@@ -75,6 +105,28 @@
     return a;
   }
 
+  function assertContractId(value, label) {
+    var a = String(value || "").trim();
+    if (!/^C[A-Z2-7]{55}$/.test(a))
+      throw friendlyError(label + " is not a valid Stellar contract id (starts with C, 56 characters).");
+    return a;
+  }
+
+  function assertCategory(value, label) {
+    var c = String(value == null ? "" : value).trim();
+    if (!CATEGORY_RE.test(c))
+      throw friendlyError((label || "Category") + " \"" + c + "\" is invalid. Use 1-32 letters, " +
+        "digits or underscore, starting with a letter (e.g. api, data_feeds).");
+    return c;
+  }
+
+  function parseHour(raw, label) {
+    var s = String(raw == null ? "" : raw).trim();
+    if (!/^\d{1,2}$/.test(s) || Number(s) > 23)
+      throw friendlyError(label + " must be a UTC hour from 0 to 23 (got \"" + raw + "\").");
+    return Number(s);
+  }
+
   function assertSdk(S) {
     var ok = S && typeof S.TransactionBuilder === "function" &&
       S.rpc && typeof S.rpc.Server === "function" &&
@@ -88,25 +140,91 @@
     return S;
   }
 
+  // Category caps input: array of {category, cap} rows (browser UI) or
+  // a string like "api:1, data:0,50" — note the comma is also the
+  // decimal separator, so string form splits on ";" or newlines when
+  // present, else on commas that are followed by a category name.
+  function parseCategoryCaps(raw, dailyCapStroops) {
+    var rows = [];
+    if (Array.isArray(raw)) {
+      rows = raw.filter(function (r) {
+        return r && (String(r.category || "").trim() || String(r.cap == null ? "" : r.cap).trim());
+      }).map(function (r) { return { category: r.category, cap: r.cap }; });
+    } else if (typeof raw === "string" && raw.trim()) {
+      rows = raw.split(/[;\n]+/).map(function (part) {
+        var idx = part.lastIndexOf(":");
+        if (idx === -1)
+          throw friendlyError("Category cap \"" + part.trim() + "\" needs the form category:amount, e.g. api:1,00.");
+        return { category: part.slice(0, idx), cap: part.slice(idx + 1) };
+      });
+    }
+    var seen = {};
+    return rows.map(function (r) {
+      var category = assertCategory(r.category, "Category cap category");
+      if (seen[category])
+        throw friendlyError("Category \"" + category + "\" appears twice. Keep one daily cap per category.");
+      seen[category] = true;
+      var cap = parseAmountToStroops(r.cap, "Daily cap for category \"" + category + "\"");
+      if (dailyCapStroops != null && cap > dailyCapStroops)
+        throw friendlyError("Category \"" + category + "\" cap (" + fmtStroops(cap) +
+          " USDC/day) cannot be higher than the agent's daily cap (" + fmtStroops(dailyCapStroops) + " USDC).");
+      return { category: category, dailyCapStroops: cap };
+    });
+  }
+
   // Validate everything up front; returns normalized inputs.
-  // inputs: {amount, perTxCap, dailyCap, agent, allowlist} raw strings.
-  function validateAction(action, inputs, walletAddress, ownerAddress) {
+  // inputs: {amount, perTxCap, dailyCap, agent, allowlist,
+  //   approvalThreshold, hoursEnabled, startHour, endHour,
+  //   categoryCaps, merchant, category, pendingId, expiryDays,
+  //   wasmHash, tokenContract} raw values.
+  // context (optional): {isDemoVault: bool} — when true, a non-owner
+  // deposit is blocked pre-sign (shared demo funds are not
+  // withdrawable by a visitor; the demo owner is unaffected).
+  function validateAction(action, inputs, walletAddress, ownerAddress, context) {
+    inputs = inputs || {};
     if (ACTIONS.indexOf(action) === -1) throw friendlyError("Unknown action: " + action);
     assertAddress(walletAddress, "Connected wallet");
-    if (OWNER_ONLY[action] && ownerAddress && walletAddress !== ownerAddress) {
-      var names = { withdraw: "Withdraw", set_policy: "Set policy", revoke: "Revoke agent" };
+    var isOwner = ownerAddress && walletAddress === ownerAddress;
+    if (action === "deposit" && context && context.isDemoVault && ownerAddress && !isOwner) {
       throw friendlyError(
-        names[action] + " is owner-only, and this demo vault's owner is " +
+        "Deposit blocked: this is the shared demo vault. Anything you deposit here " +
+        "belongs to the demo pool and you could not withdraw it again — only the " +
+        "demo owner (" + ownerAddress.slice(0, 6) + "…" + ownerAddress.slice(-4) +
+        ") can. Use \"Create my vault\" below to get your own vault, then deposit there.");
+    }
+    if (OWNER_ONLY[action] && ownerAddress && !isOwner) {
+      throw friendlyError(
+        ACTION_LABELS[action] + " is owner-only, and this vault's owner is " +
         ownerAddress.slice(0, 6) + "…" + ownerAddress.slice(-4) +
         ". Your wallet (" + walletAddress.slice(0, 6) + "…" + walletAddress.slice(-4) +
-        ") can Deposit, but cannot change policy, revoke, or withdraw from this vault.");
+        ") cannot change policy, revoke, approve, or withdraw from this vault. " +
+        "Create your own vault to run these actions as its owner.");
     }
     var out = { action: action };
     if (action === "deposit" || action === "withdraw")
       out.amountStroops = parseAmountToStroops(inputs.amount, "Deposit / withdraw amount");
-    if (action === "set_policy" || action === "revoke")
+    if (action === "create_vault") {
+      var hash = String(inputs.wasmHash || VAULT_WASM_HASH).trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(hash))
+        throw friendlyError("Vault WASM hash is invalid (expected 64 hex characters).");
+      out.wasmHash = hash;
+      out.tokenContract = assertContractId(inputs.tokenContract || USDC_CONTRACT, "Token contract");
+      out.owner = walletAddress;
+    }
+    if (action === "approve_payment" || action === "reject_payment") {
+      var id = String(inputs.pendingId == null ? "" : inputs.pendingId).trim();
+      if (!/^\d+$/.test(id) || BigInt(id) <= 0n)
+        throw friendlyError("Pending payment id must be a positive whole number (got \"" + inputs.pendingId + "\").");
+      out.pendingId = BigInt(id);
+    }
+    if (action === "set_merchant_category") {
+      out.merchant = assertAddress(inputs.merchant, "Merchant address");
+      var cat = String(inputs.category == null ? "" : inputs.category).trim();
+      out.category = cat ? assertCategory(cat, "Merchant category") : null;
+    }
+    if (action === "set_policy" || action === "set_policy_v3" || action === "revoke")
       out.agent = assertAddress(inputs.agent, "Agent address");
-    if (action === "set_policy") {
+    if (action === "set_policy" || action === "set_policy_v3") {
       out.perTxCapStroops = parseAmountToStroops(inputs.perTxCap, "Per-tx cap");
       out.dailyCapStroops = parseAmountToStroops(inputs.dailyCap, "Daily cap");
       if (out.perTxCapStroops > out.dailyCapStroops)
@@ -116,49 +234,141 @@
       if (!list.length)
         throw friendlyError("Merchant allowlist is empty. Add at least one merchant address.");
       out.allowlist = list.map(function (a, i) { return assertAddress(a, "Allowlist address " + (i + 1)); });
+      var days = inputs.expiryDays == null || inputs.expiryDays === "" ? 7 : Number(inputs.expiryDays);
+      if (!Number.isInteger(days) || days < 1 || days > 365)
+        throw friendlyError("Policy expiry must be a whole number of days from 1 to 365.");
+      out.expiryDays = days;
+      out.expirySecs = Math.floor(Date.now() / 1000) + days * 86400;
+    }
+    if (action === "set_policy_v3") {
+      out.approvalThresholdStroops = parseAmountToStroops(
+        inputs.approvalThreshold, "Approval threshold", { allowZero: true });
+      if (out.approvalThresholdStroops > 0n &&
+          out.approvalThresholdStroops >= out.perTxCapStroops)
+        throw friendlyError("Approval threshold (" + fmtStroops(out.approvalThresholdStroops) +
+          " USDC) must be below the per-tx cap (" + fmtStroops(out.perTxCapStroops) +
+          " USDC), or 0 to disable owner approval. Payments above the threshold " +
+          "wait in your approval inbox instead of paying instantly.");
+      out.hoursEnabled = Boolean(inputs.hoursEnabled);
+      out.startHour = out.hoursEnabled ? parseHour(inputs.startHour, "Office-hours start") : 0;
+      out.endHour = out.hoursEnabled ? parseHour(inputs.endHour, "Office-hours end") : 0;
+      if (out.hoursEnabled && out.startHour === out.endHour)
+        throw friendlyError("Office-hours start and end are both " + out.startHour +
+          ":00 UTC. Pick a real window (start after end wraps past midnight), " +
+          "or turn office hours off for 24-hour access.");
+      out.categoryCaps = parseCategoryCaps(inputs.categoryCaps, out.dailyCapStroops);
     }
     return out;
+  }
+
+  function hexToBytes(hex) {
+    var bytes = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < bytes.length; i++)
+      bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    return bytes;
   }
 
   function buildArgs(S, v, walletAddress) {
     var addr = function (a) { return S.Address.fromString(a).toScVal(); };
     var i128 = function (n) { return S.nativeToScVal(BigInt(n), { type: "i128" }); };
+    var u64 = function (n) { return S.nativeToScVal(BigInt(n), { type: "u64" }); };
+    var symbol = function (s) { return S.nativeToScVal(s, { type: "symbol" }); };
     if (v.action === "deposit" || v.action === "withdraw")
       return [addr(walletAddress), i128(v.amountStroops)];
     if (v.action === "revoke") return [addr(v.agent)];
+    if (v.action === "approve_payment" || v.action === "reject_payment")
+      return [u64(v.pendingId)];
+    if (v.action === "set_merchant_category")
+      // Option<Symbol>: None is scvVoid, Some is the symbol itself.
+      return [addr(v.merchant), v.category ? symbol(v.category) : S.xdr.ScVal.scvVoid()];
+    if (v.action === "set_policy_v3") {
+      return [
+        addr(v.agent),
+        i128(v.perTxCapStroops),
+        i128(v.dailyCapStroops),
+        u64(v.expirySecs),
+        S.xdr.ScVal.scvVec(v.allowlist.map(addr)),
+        i128(v.approvalThresholdStroops),
+        S.nativeToScVal(v.hoursEnabled, { type: "bool" }),
+        S.nativeToScVal(v.startHour, { type: "u32" }),
+        S.nativeToScVal(v.endHour, { type: "u32" }),
+        S.xdr.ScVal.scvVec(v.categoryCaps.map(function (c) {
+          // CategoryCap struct = ScMap, keys sorted: category, daily_cap.
+          return S.xdr.ScVal.scvMap([
+            new S.xdr.ScMapEntry({ key: symbol("category"), val: symbol(c.category) }),
+            new S.xdr.ScMapEntry({ key: symbol("daily_cap"), val: i128(c.dailyCapStroops) }),
+          ]);
+        })),
+      ];
+    }
+    // set_policy (legacy v2 signature, still valid on v3)
     return [
       addr(v.agent),
       i128(v.perTxCapStroops),
       i128(v.dailyCapStroops),
-      S.nativeToScVal(BigInt(Math.floor(Date.now() / 1000) + 7 * 86400), { type: "u64" }),
+      u64(v.expirySecs),
       S.xdr.ScVal.scvVec(v.allowlist.map(addr)),
     ];
   }
 
+  function buildOperation(S, v, walletAddress, vault) {
+    if (v.action === "create_vault") {
+      if (!S.Operation || typeof S.Operation.createCustomContract !== "function")
+        throw friendlyError("The Stellar library cannot deploy contracts. Reload the page and try again.");
+      return S.Operation.createCustomContract({
+        address: S.Address.fromString(walletAddress),
+        wasmHash: hexToBytes(v.wasmHash),
+        constructorArgs: [
+          S.Address.fromString(walletAddress).toScVal(),
+          S.Address.fromString(v.tokenContract).toScVal(),
+        ],
+      });
+    }
+    return new S.Contract(vault).call(v.action, ...buildArgs(S, v, walletAddress));
+  }
+
+  var CONTRACT_ERRORS = {
+    13: "This payment is above the agent's approval threshold, so it cannot pay directly — the agent must request it and the owner approves it in the approval inbox.",
+    14: "This payment is at or below the approval threshold, so no approval is needed — the agent can pay directly.",
+    15: "Outside the agent's office-hours window (UTC), so the contract refused this payment.",
+    16: "This payment would exceed the agent's daily cap for the merchant's category.",
+    17: "The agent has category caps but this merchant has no category yet. Set the merchant's category first.",
+    18: "That pending payment no longer exists on-chain.",
+    19: "That pending payment was already approved, rejected, cancelled, or expired.",
+    20: "That pending payment expired before approval. Ask the agent to request it again.",
+    22: "Too many pending approval requests. Approve or reject some first.",
+  };
+
   function mapChainError(action, err) {
     var raw = String((err && (err.message || err.error)) || err || "unknown error");
+    var m = raw.match(/Error\(Contract, #(\d+)\)/);
+    if (m && CONTRACT_ERRORS[Number(m[1])])
+      return friendlyError(CONTRACT_ERRORS[Number(m[1])], raw);
     if (/insufficient|balance.*(low|not enough)|#10\b|trustline/i.test(raw))
       return friendlyError(
         "Not enough testnet USDC (or no USDC trustline) in the connected wallet for this " +
-        action.replace("_", " ") + ". Fund the wallet on testnet and try again.", raw);
+        action.replace(/_/g, " ") + ". Fund the wallet on testnet and try again.", raw);
     if (/auth|unauthorized|require_auth/i.test(raw))
       return friendlyError(
         "The contract rejected this: the connected wallet is not authorized for " +
-        action.replace("_", " ") + " on this vault.", raw);
+        action.replace(/_/g, " ") + " on this vault.", raw);
     return friendlyError(
-      "The network rejected this " + action.replace("_", " ") +
+      "The network rejected this " + action.replace(/_/g, " ") +
       " during simulation, so nothing was signed or sent. Detail: " + raw.slice(0, 300), raw);
   }
 
   // Full flow: validate -> build -> simulate/prepare -> sign (callback)
   // -> submit -> poll until SUCCESS/FAILED. sign(xdr) must return the
-  // signed XDR string (browser: Varial; proof script: demo owner key).
+  // signed XDR string (browser: Varial; proof script: a testnet key).
+  // opts.context {isDemoVault} enables the demo-deposit guard.
+  // Returns {hash, validated, contractId? (create_vault), pending?}.
   async function executeOwnerAction(opts) {
     var S = assertSdk(opts.sdk);
-    var v = validateAction(opts.action, opts.inputs || {}, opts.walletAddress, opts.ownerAddress);
+    var v = validateAction(opts.action, opts.inputs || {}, opts.walletAddress,
+      opts.ownerAddress, opts.context);
     var rpc = opts.rpc || new S.rpc.Server(opts.rpcUrl || RPC_URL);
     var onStatus = opts.onStatus || function () {};
-    onStatus("Preparing " + v.action.replace("_", " ") + "…");
+    onStatus("Preparing " + ACTION_LABELS[v.action].toLowerCase() + "…");
     var account;
     try {
       account = await rpc.getAccount(opts.walletAddress);
@@ -168,7 +378,7 @@
     }
     var tx = new S.TransactionBuilder(account, {
       fee: "1000000", networkPassphrase: S.Networks.TESTNET,
-    }).addOperation(new S.Contract(opts.vault).call(v.action, ...buildArgs(S, v, opts.walletAddress)))
+    }).addOperation(buildOperation(S, v, opts.walletAddress, opts.vault))
       .setTimeout(120).build();
     var prepared;
     try {
@@ -189,7 +399,14 @@
     // Poll for final status (bounded).
     for (var i = 0; i < 30; i++) {
       var got = await rpc.getTransaction(hash).catch(function () { return null; });
-      if (got && got.status === "SUCCESS") return { hash: hash, validated: v };
+      if (got && got.status === "SUCCESS") {
+        var out = { hash: hash, validated: v };
+        if (v.action === "create_vault" && got.returnValue) {
+          try { out.contractId = S.Address.fromScVal(got.returnValue).toString(); }
+          catch (e) { /* contract id also derivable from explorer */ }
+        }
+        return out;
+      }
       if (got && got.status === "FAILED")
         throw friendlyError("Transaction failed on-chain (" + hash.slice(0, 8) +
           "…). No funds moved.", got.resultXdr || "");
@@ -200,10 +417,15 @@
 
   var api = {
     DECIMALS: DECIMALS, RPC_URL: RPC_URL, ACTIONS: ACTIONS,
+    ACTION_LABELS: ACTION_LABELS, DEMO_VAULT: DEMO_VAULT,
+    VAULT_WASM_HASH: VAULT_WASM_HASH, USDC_CONTRACT: USDC_CONTRACT,
     parseAmountToStroops: parseAmountToStroops, fmtStroops: fmtStroops,
-    assertAddress: assertAddress, assertSdk: assertSdk,
-    validateAction: validateAction, buildArgs: buildArgs,
+    assertAddress: assertAddress, assertContractId: assertContractId,
+    assertCategory: assertCategory, parseCategoryCaps: parseCategoryCaps,
+    assertSdk: assertSdk, validateAction: validateAction,
+    buildArgs: buildArgs, buildOperation: buildOperation,
     executeOwnerAction: executeOwnerAction, friendlyError: friendlyError,
+    mapChainError: mapChainError,
   };
   global.LeashOwnerCore = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

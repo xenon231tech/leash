@@ -4,7 +4,11 @@
 
 On-chain spending limits for AI agents that pay for APIs in USDC over
 [x402](https://www.x402.org/) on Stellar. One vault, many agents —
-each agent gets its own policy. Live on **Stellar testnet**.
+each agent gets its own policy — caps, merchant allowlist, office
+hours, category budgets, and an owner-approval threshold for large
+payments. Connect Varial (formerly Freighter) and **create your own
+vault** from the dashboard; the public tiles show a clearly labeled
+demo vault. Live on **Stellar testnet**.
 
 - **Website (live dashboard):** https://leash-xenon231techs-projects.vercel.app/
 - **Repository:** https://github.com/xenon231tech/leash
@@ -163,33 +167,54 @@ npm run test:contract   # 18 Rust unit tests (policy enforcement, multi-agent is
 - **USDT0** is mainnet-only on Stellar (no real testnet USDT0 exists),
   so it becomes available with a mainnet deploy of the same
   token-generic contract — roadmap, not a testnet claim.
-- **MPP (Machine Payments Protocol):** research verdict in
-  [MPP-ASSET-RESEARCH.md](./MPP-ASSET-RESEARCH.md) — stock MPP charge
-  *acceptance* is feasible; vault-enforced payment to an external MPP
-  endpoint is not stock-feasible and is not claimed. The MPP rail is
-  pinned in the isolated [`mpp/`](./mpp/README.md) package
-  (`@stellar/mpp@0.7.1` / `mppx@0.6.31` / `@stellar/stellar-sdk@15.1.0`,
-  because SDK 17 breaks it; Leash core stays on SDK 17). Its testnet
-  settlement proof is still pending, so the merchant's live rails
-  today are x402 exact + Leash vault. Planned scoped claim once
-  proven: merchant accepts x402 + Leash vault + MPP rails; Leash
-  policy enforcement applies to the vault rail.
+- **MPP:** cancelled by the owner (2026-12-13) — not executed, not
+  claimed. Research notes remain in
+  [MPP-ASSET-RESEARCH.md](./MPP-ASSET-RESEARCH.md); live rails are
+  x402 exact + Leash vault.
 
 See [SPIKE-REPORT.md](./SPIKE-REPORT.md),
 [PHASE2-REPORT.md](./PHASE2-REPORT.md),
 [PHASE6A-REPORT.md](./PHASE6A-REPORT.md) (multi-agent v2), and
 [PHASE6-REPORT.md](./PHASE6-REPORT.md) (phase 6 summary) for full
-evidence. Queued next phases (owner-approved, not started) are listed
-in [BACKLOG.md](./BACKLOG.md): phase 7 (owner co-sign for large
-payments, time windows, notifications, SDK/CLI, audit, …) and phase 8
+evidence. Phase 7 is summarized in [PHASE7-REPORT.md](./PHASE7-REPORT.md).
+Queued next phases are listed in [BACKLOG.md](./BACKLOG.md): phase 8
 (auto-freeze, oracle caps, multi-sig, subscriptions, escrow, …).
+
+
+## Phase 7 additions
+
+- **Create your own vault** — connected Varial wallet deploys its own
+  v3 vault from the uploaded WASM hash and becomes owner; demo vs
+  my-vault context is labeled, non-owner demo actions are blocked
+  pre-sign with a clear message. Proof:
+  `deployment-own-vault-proof.json`.
+- **Owner approval threshold** — payments above the threshold revert
+  `ApprovalRequired`; the agent files `request_payment`, the owner
+  approves/rejects from the approval inbox, and approval re-checks
+  every policy rule at execution. No budget reservation while pending.
+- **Office hours** — per-agent UTC hour window (wraps midnight).
+- **Category budgets** — owner maps merchants to categories; per-agent
+  daily caps per category; uncategorized merchants are rejected when
+  caps are configured.
+- **Notifications** (`notify/`) — HMAC-signed webhooks + Telegram-ready
+  sender (your own bot token via env; none bundled).
+- **Templates, SDK, CLI, CSV** — policy presets, `@leash/agent` local
+  package, read-only CLI, payments CSV export (bounded ~12h RPC window).
+- **Sponsored fees (testnet, proven)** — fee-bump proof tx
+  `bd01aa68…`; agent XLM unchanged. **Passkey owner signup: planned,
+  not live** (see `docs/PASSKEY-SPONSORED-FEES.md`).
+- **Security** — internally reviewed, not externally audited; findings
+  and fuzz/property results in `docs/SECURITY-AUDIT.md` (v2 snapshot;
+  v3 re-audit required).
+- **Mainnet: not deployed.** Do not send real funds to any Leash vault
+  until the checklist in `docs/MAINNET-READINESS.md` is cleared.
 
 ## Judging criteria mapping
 
 - **Working product (30)** — deployed multi-agent vault,
   one-command two-agent demo with real testnet txs, live-data
   dashboard listing every agent/policy, dual-rail merchant server,
-  18 contract + 8 server tests.
+  48 contract + 8 server + 62 owner-console + 24 SDK/CLI/notify/template tests.
 - **Innovation (25)** — moves the x402 spending limit from agent code
   into an on-chain policy contract (smart-account-style delegation
   applied to agent payments); combines x402 + Soroban policy
@@ -223,8 +248,7 @@ payments, time windows, notifications, SDK/CLI, audit, …) and phase 8
   storage); per-agent policies live in persistent storage. A
   production fleet would shard across vaults or paginate the
   registry.
-- **MPP rail not live yet** (see above): pinned and researched, no
-  settlement proof yet; never claimed as vault-capped.
+- **MPP cancelled** by the owner; never claimed.
 - **EURC amounts are micro** (testnet liquidity); the asset path is
   proven, the amounts are not representative. Normal testnet EURC
   amounts need the Circle faucet (captcha, manual).
@@ -235,14 +259,19 @@ payments, time windows, notifications, SDK/CLI, audit, …) and phase 8
 
 ## Layout
 
-- `contracts/leash-vault/` — Soroban multi-agent vault + per-agent policy enforcement (Rust, 18 unit tests)
+- `contracts/leash-vault/` — Soroban multi-agent vault + per-agent policy enforcement (Rust, 48 unit tests)
 - `agent/` — Leash client (`leash-client.mjs`), rogue-agent demo, stock x402 payer
 - `server/` — dual-rail paid API, strict proof verification, replay store, tests
 - `dashboard/` — landing + live dashboard + Varial owner console
   (shared `owner-core.js`; Stellar SDK vendored same-origin in
   `dashboard/vendor/`, pinned 17.5.0 — no CDN module splitting)
 - `shared/` — read-only chain helpers (vault state, pay events)
-- `mpp/` — isolated MPP charge package (pinned SDK 15 tree; proof pending, see its README)
+- `sdk/` — `@leash/agent` npm SDK (local, publish-ready, not published)
+- `cli/` — read-only `leash` CLI (`node cli/bin/leash.mjs status`)
+- `notify/` — HMAC webhook + Telegram-ready notifications (bring your own token)
+- `templates/` — research / trading-data / content policy presets
+- `docs/` — security audit (internal review), passkey/sponsored-fees, mainnet readiness
+- `mpp/` — cancelled rail research only; not executed or claimed
 - `scripts/` — testnet setup, deploy, EURC vault, flow helpers
 
 ## License

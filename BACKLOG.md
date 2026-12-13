@@ -57,3 +57,7 @@ Rules: testnet only, prove with tx hashes/tests, honest limits, one GitHub push 
 
 ## Priority clarity fix (13 Dec ~10:44 WIB)
 - Live dashboard vault is a DEMO vault owned by assistant-generated testnet owner keypair, not the visitor's wallet. Website must label this clearly and warn visitors not to deposit into demo vault. Add "Create your own vault" flow so connected Varial user becomes owner of own vault (deploy/init) before deposit/policy actions. Until then owner actions must check connected address == vault owner and block with clear message otherwise.
+
+## UI polish (user screenshot 13 Dec ~10:51 WIB, deposit confirmed Mises tx 1058c148...ef82e)
+- Success message: short hash + clickable "View on explorer" link, not full hash/URL wrapped text.
+- Agent/merchant address inputs: shortened display, copy button, full value preserved.

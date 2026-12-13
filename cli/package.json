@@ -1,0 +1,21 @@
+{
+  "bin": {
+    "leash": "./bin/leash.mjs"
+  },
+  "description": "Leash CLI \u2014 read vault status, agent policies, payments, templates; export CSV. Stellar testnet, read-only.",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "README.md"
+  ],
+  "license": "MIT",
+  "name": "@leash/cli",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

@@ -8,6 +8,11 @@ export const ERROR_NAMES = {
   4: "NoPolicy", 5: "Revoked", 6: "Expired", 7: "PerTxCapExceeded",
   8: "DailyCapExceeded", 9: "MerchantNotAllowed",
   10: "InsufficientBalance", 11: "InvalidPolicy", 12: "TooManyAgents",
+  13: "ApprovalRequired", 14: "ApprovalNotRequired",
+  15: "OutsideOfficeHours", 16: "CategoryCapExceeded",
+  17: "MerchantUncategorized", 18: "PendingNotFound",
+  19: "PendingNotPending", 20: "PendingExpired",
+  21: "PendingNotExpired", 22: "TooManyPending", 23: "InvalidRequest",
 };
 
 export function parseContractError(text) {
@@ -56,7 +61,10 @@ export async function callVault(keypair, vaultId, method, args) {
   const result = await poll(sent.hash);
   if (result.status !== "SUCCESS")
     throw new Error(`${method} tx ${sent.hash} status ${result.status}`);
-  return { hash: sent.hash, status: result.status };
+  return {
+    hash: sent.hash, status: result.status,
+    retval: result.returnValue ? StellarSdk.scValToNative(result.returnValue) : null,
+  };
 }
 
 /**
@@ -94,6 +102,14 @@ export async function simulateVault(keypair, vaultId, method, args) {
 
 export const payArgs = (agent, merchant, stroops) => [
   addrScVal(agent), addrScVal(merchant), i128ScVal(stroops),
+];
+
+/** Args for agent request_payment(agent, merchant, amount, ttlSecs):
+ *  the above-approval-threshold path (vault v3). Returns a pending id
+ *  the owner approves/rejects from the approval inbox. */
+export const requestPaymentArgs = (agent, merchant, stroops, ttlSecs = 3600) => [
+  addrScVal(agent), addrScVal(merchant), i128ScVal(stroops),
+  StellarSdk.nativeToScVal(BigInt(ttlSecs), { type: "u64" }),
 ];
 
 /** Args for owner set_policy(agent, perTxCap, dailyCap, expiry, allowlist). */

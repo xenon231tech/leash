@@ -18,13 +18,21 @@ import express from "express";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
-import { getAgentPolicy, rpc as defaultRpc, USDC_CONTRACT } from "../shared/chain.mjs";
+import { readFileSync } from "node:fs";
+import { getAgentPolicy, rpc as defaultRpc, USDC_CONTRACT, DEMO_VAULT } from "../shared/chain.mjs";
+
+const deploymentVault = (() => {
+  try {
+    return JSON.parse(readFileSync(new URL("../deployment.json", import.meta.url), "utf8"))
+      .vaultContractId;
+  } catch { return DEMO_VAULT; }
+})();
 import { ReplayStore } from "./replay-store.mjs";
 import { createVerifier } from "./verify.mjs";
 
 export function createApp(config = {}) {
   const merchant = config.merchant ?? process.env.MERCHANT_ADDRESS;
-  const vault = config.vault ?? process.env.VAULT_CONTRACT_ID;
+  const vault = config.vault ?? process.env.VAULT_CONTRACT_ID ?? deploymentVault;
   const price = config.price ?? process.env.PRICE_USDC ?? "0.05";
   const priceStroops = BigInt(Math.round(parseFloat(price) * 10_000_000));
   const facilitatorUrl =
@@ -64,16 +72,17 @@ export function createApp(config = {}) {
       `after ${maxAgeSecs}s and can be redeemed once.`,
     acceptedAgents: allowedAgents,
     assets: [
-      { symbol: "USDC", token: USDC_CONTRACT, vaultContractId: vault ?? null },
+      { symbol: "USDC", token: USDC_CONTRACT, vaultContractId: vault ?? null, vaultVersion: 3 },
       {
         symbol: "EURC",
         token: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ",
         vaultContractId: "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD",
-        note: "second-asset vault instance (same contract, token-generic); this endpoint prices in USDC",
+        vaultVersion: 2,
+        note: "second-asset EURC vault, still vault v2 (USDC demo vault is v3); this endpoint prices in USDC",
       },
     ],
     rails: ["x402-exact", "leash-vault"],
-    mpp: "MPP charge rail pinned in isolated mpp/ package; settlement proof pending — not claimed yet. Leash policy enforcement applies to the vault rail.",
+    mpp: "MPP rail cancelled — not offered. Leash policy enforcement applies to the vault rail; amounts above an agent approval threshold (vault v3) queue for owner approval instead of paying instantly.",
     policyEndpoint: "/leash/policy?agent=<agent address>",
     termsEndpoint: "/leash/terms",
   };

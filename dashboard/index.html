@@ -200,7 +200,7 @@
   .payrow{grid-template-columns:120px 1.2fr 1fr auto auto;transition:background .15s ease}
   .payrow:hover{background:rgba(255,255,255,.03)}
   .payrow .amt{font-variant-numeric:tabular-nums}
-  .paid{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#0d2b1d;background:var(--mint);border-radius:999px;padding:5px 10px}
+  .paid{justify-self:start;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#0d2b1d;background:var(--mint);border-radius:999px;padding:5px 10px}
   .payrow a{padding:8px 4px}
   .payrow a:hover{text-decoration:underline}
   .panel{height:100%}
@@ -266,7 +266,51 @@
   #menuOverlay .wrap{padding-top:40px;padding-bottom:56px}
   #menuOverlay nav a{border-bottom:1px solid var(--line)}
   #menuOverlay nav a:last-child{border-bottom:0}
+  /* ---- Phase 7: vault v3 owner console ---- */
+  .console>*{min-width:0}
+  .switcher{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .switcher button{border:1px solid var(--line-dark);background:#fff;color:var(--ink);
+    border-radius:999px;padding:10px 18px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
+  .switcher button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .switcher button:disabled{opacity:.45;cursor:not-allowed}
+  .vault-banner{margin-top:14px;border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.55;
+    background:#fdf6d8;border:1px solid rgba(138,122,30,.35);color:#4a3f0a;overflow-wrap:anywhere}
+  .vault-banner.mine{background:var(--mint);border-color:rgba(13,43,29,.25);color:#0d2b1d}
+  .addr-chip{display:flex;align-items:center;gap:8px;margin-top:7px;font-family:var(--mono);
+    font-size:11px;color:#5a6066;flex-wrap:wrap}
+  .panel.dark .addr-chip{color:var(--muted)}
+  .addr-chip button{border:1px solid var(--line-dark);background:transparent;border-radius:999px;
+    padding:3px 10px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+    cursor:pointer;color:inherit}
+  .field select{width:100%;border:1px solid var(--line-dark);border-radius:14px;padding:12px 14px;
+    font-size:15px;font-family:inherit;background:#fff;color:var(--ink)}
+  .panel.dark .field select{background:#1b2126;border-color:rgba(255,255,255,.14);color:var(--text)}
+  .checkline{display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:14px;line-height:1.5;cursor:pointer}
+  .checkline input{width:18px;height:18px;flex:none;margin-top:2px;accent-color:var(--accent)}
+  .hoursgrid,.catrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .catrow{margin-top:10px}
+  .tplrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .tplrow button{border:1px solid rgba(255,255,255,.3);background:transparent;color:var(--text);
+    border-radius:999px;padding:8px 16px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
+  .tplrow button:hover{border-color:var(--accent);color:var(--accent)}
+  .inbox{margin-top:16px}
+  .inboxrow{display:grid;grid-template-columns:auto 1fr auto auto;gap:14px;align-items:center;
+    padding:16px 0;border-top:1px solid var(--line-dark);font-size:14px}
+  .inboxrow:first-child{border-top:0}
+  .inboxrow .amt{font-size:20px;font-weight:800;letter-spacing:-.02em}
+  .inboxrow .mono{font-family:var(--mono);font-size:11px;color:#5a6066;overflow-wrap:anywhere;margin-top:3px}
+  .explainers{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .explainers>*{min-width:0}
+  .explainers code{font-family:var(--mono);font-size:12px;background:rgba(16,19,26,.07);
+    border-radius:6px;padding:2px 6px;overflow-wrap:anywhere}
+  .panel.dark code{background:rgba(255,255,255,.1)}
+  #ownerStatus a{color:#8a7a1e;font-weight:700}
+  .agentrow .v3line{font-family:var(--mono);font-size:11px;color:var(--muted);
+    overflow-wrap:anywhere;margin-top:5px;line-height:1.6}
+  @media(max-width:900px){.explainers{grid-template-columns:1fr}}
   @media(max-width:640px){
+    .inboxrow{grid-template-columns:1fr auto}
+    .inboxrow .inbox-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
     #menuOverlay{top:62px}
     #menuOverlay .wrap{gap:28px;padding-top:28px;padding-bottom:40px}
     #menuOverlay nav a{font-size:26px;padding:13px 0}
@@ -316,7 +360,7 @@
 
   <div class="datacard" id="policy">
     <div class="row">
-      <span class="eyebrow">Agent allowances · one vault, many leashes · live from testnet</span>
+      <span class="eyebrow" id="vaultContextLabel">Demo vault · v3 · agent allowances · live from testnet</span>
       <span class="eyebrow"><span class="status-dot">●</span> <span id="policyStatus">Loading…</span></span>
     </div>
     <div class="tiles">
@@ -329,6 +373,7 @@
     <footer>
       <span>Vault <a id="vaultLink" href="#" target="_blank" rel="noreferrer">—</a></span>
       <span id="latestPayment">Latest payment · —</span>
+      <span id="eurcNote"></span>
       <span id="readAt">Reading chain…</span>
     </footer>
   </div>
@@ -382,46 +427,126 @@
   <h2>Real payments,<br/>read from chain.</h2>
   <p class="lede">Recent <span style="font-family:ui-monospace,monospace">pay</span> events emitted by the vault
   contract, newest first — each one names the agent that paid. Rows link to the explorer.</p>
+  <div class="btnrow"><button class="pill ghost small" id="csvBtn">Export payments CSV</button></div>
   <div class="paylist" id="payList"><div class="empty">Loading live payments…</div></div>
 </div></section>
 
 <section class="reveal light" id="console"><div class="wrap">
   <div class="eyebrow">Owner console</div>
   <h2>Fund it. Cap it.<br/>Revoke it.</h2>
-  <p class="lede">Connect Varial (formerly Freighter) on testnet as the vault owner to deposit, set a policy
-  for any agent address, revoke one agent, or withdraw. Signing happens in your wallet —
+  <p class="lede">Connect Varial (formerly Freighter) on testnet, create your own vault in one transaction,
+  then deposit, set a policy for any agent address, approve big payments, revoke one agent,
+  or withdraw — as its owner. The shared demo vault stays read-only for visitors. Signing happens in your wallet —
   this page never sees a secret key.
   No wallet yet? <a href="https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk" target="_blank" rel="noopener">Install Varial from the Chrome Web Store</a>, or use the CLI demo in the repo (<span style="font-family:ui-monospace,monospace">npm run demo</span>).</p>
   <div class="console">
     <div class="panel">
-      <h3>Wallet</h3>
+      <h3>Wallet &amp; vault</h3>
       <p id="walletState" aria-live="polite">Varial not connected.</p>
       <div class="btnrow">
         <button class="pill dark" id="connectBtn">Connect Varial</button>
+        <button class="pill outline-dark" data-action="create_vault" id="createVaultBtn">Create my vault</button>
       </div>
+      <div class="switcher" role="group" aria-label="Vault context">
+        <button id="ctxDemoBtn" aria-pressed="true">Demo vault</button>
+        <button id="ctxMineBtn" aria-pressed="false" disabled>My vault</button>
+      </div>
+      <div class="vault-banner" id="vaultBanner">Demo vault (v3, shared): anyone can look, but only its
+        owner can deposit, set policy, approve, revoke, or withdraw. Visitor deposits are blocked —
+        money sent to a shared demo vault could not be withdrawn by you. Create your own vault to
+        run everything as its owner.</div>
       <div class="field"><label>Agent address (policy applies to this agent only)</label>
-        <input id="agentInput" list="knownAgents" value="GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M" />
-        <datalist id="knownAgents"></datalist></div>
+        <input id="agentInput" list="knownAgents" value="GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M" autocomplete="off" spellcheck="false" />
+        <datalist id="knownAgents"></datalist>
+        <div class="addr-chip" id="agentChip"></div></div>
       <div class="field"><label>Merchant allowlist (comma-separated)</label>
-        <input id="allowlistInput" value="GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD" /></div>
+        <input id="allowlistInput" value="GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD" autocomplete="off" spellcheck="false" />
+        <div class="addr-chip" id="allowlistChip"></div></div>
+      <div class="field"><label>Merchant category (budget label, e.g. api)</label>
+        <div class="hoursgrid">
+          <input id="merchantInput" value="GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD" autocomplete="off" spellcheck="false" aria-label="Merchant address" />
+          <input id="merchantCategoryInput" value="api" autocomplete="off" spellcheck="false" aria-label="Category name, empty clears" placeholder="category (empty = clear)" />
+        </div>
+        <div class="addr-chip" id="merchantChip"></div></div>
+      <div class="btnrow">
+        <button class="pill outline-dark small" data-action="set_merchant_category">Set merchant category</button>
+      </div>
       <div id="ownerStatus" aria-live="polite"></div>
     </div>
     <div class="panel dark">
       <h3>Policy actions</h3>
-      <p>Amounts in testnet USDC — decimals with , or . both work (0,10 = 0.10). Setting a policy also re-enables that agent if revoked; other agents are untouched. This is a shared demo vault: anyone can Deposit, but Set policy, Revoke and Withdraw are owner-only.</p>
+      <p>Amounts in testnet USDC — decimals with , or . both work (0,10 = 0.10). Setting a policy also re-enables that agent if revoked; other agents are untouched. Payments above the approval threshold wait in your approval inbox below instead of paying instantly.</p>
+      <div class="tplrow" aria-label="Policy templates">
+        <button type="button" data-template="research">Research template</button>
+        <button type="button" data-template="trading">Trading-data template</button>
+        <button type="button" data-template="content">Content template</button>
+      </div>
       <div class="field"><label>Deposit / withdraw amount</label>
         <input id="amountInput" type="text" inputmode="decimal" autocomplete="off" value="5" /></div>
       <div class="field"><label>Per-tx cap / daily cap</label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <input id="perTxInput" type="text" inputmode="decimal" autocomplete="off" value="0,10" />
-          <input id="dailyInput" type="text" inputmode="decimal" autocomplete="off" value="5" />
+        <div class="hoursgrid">
+          <input id="perTxInput" type="text" inputmode="decimal" autocomplete="off" value="0,10" aria-label="Per-transaction cap" />
+          <input id="dailyInput" type="text" inputmode="decimal" autocomplete="off" value="5" aria-label="Daily cap" />
         </div></div>
+      <div class="field"><label>Approval threshold (0 or empty = off; must be below per-tx cap)</label>
+        <input id="thresholdInput" type="text" inputmode="decimal" autocomplete="off" value="0,05" /></div>
+      <label class="checkline"><input type="checkbox" id="hoursEnabledInput" />
+        <span>Office hours only (UTC) — agent can pay only inside this window</span></label>
+      <div class="field"><label>Window start / end (UTC hour 0–23, end exclusive)</label>
+        <div class="hoursgrid">
+          <input id="startHourInput" type="text" inputmode="numeric" autocomplete="off" value="9" aria-label="Office hours start UTC" />
+          <input id="endHourInput" type="text" inputmode="numeric" autocomplete="off" value="17" aria-label="Office hours end UTC" />
+        </div></div>
+      <div class="field"><label>Category daily caps (optional, e.g. api · 1,00)</label>
+        <div class="catrow">
+          <input id="cat1Name" type="text" autocomplete="off" spellcheck="false" placeholder="category" aria-label="Category 1 name" />
+          <input id="cat1Cap" type="text" inputmode="decimal" autocomplete="off" placeholder="cap / day" aria-label="Category 1 daily cap" />
+        </div>
+        <div class="catrow">
+          <input id="cat2Name" type="text" autocomplete="off" spellcheck="false" placeholder="category" aria-label="Category 2 name" />
+          <input id="cat2Cap" type="text" inputmode="decimal" autocomplete="off" placeholder="cap / day" aria-label="Category 2 daily cap" />
+        </div></div>
+      <div class="field"><label>Policy expiry</label>
+        <select id="expiryDaysInput">
+          <option value="7" selected>7 days</option>
+          <option value="14">14 days</option>
+          <option value="30">30 days</option>
+          <option value="90">90 days</option>
+        </select></div>
       <div class="btnrow grid">
         <button class="pill primary" data-action="deposit">Deposit</button>
-        <button class="pill ghost" data-action="set_policy">Set policy</button>
+        <button class="pill ghost" data-action="set_policy_v3">Set policy</button>
         <button class="pill danger" data-action="revoke">Revoke agent</button>
         <button class="pill ghost" data-action="withdraw">Withdraw</button>
       </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px" id="approvalInbox">
+    <h3>Approval inbox</h3>
+    <p id="inboxNote">Payments above an agent's approval threshold wait here. Only the vault owner
+      can approve or reject; approving pays the merchant immediately (all caps are re-checked
+      on-chain at that moment).</p>
+    <div class="inbox" id="inboxList"><div class="empty" style="padding:16px 0">Loading pending approvals…</div></div>
+  </div>
+
+  <div class="explainers">
+    <div class="panel">
+      <h3>Notifications</h3>
+      <p>Get told when an agent spends, nears its daily cap, is revoked, or needs your approval.
+      The open-source <code>notify/</code> package polls this page's <code>/api/state</code>
+      (including <code>pendingApprovals</code>) and delivers signed webhooks or Telegram messages
+      to <em>your own</em> endpoint or bot. Nothing is sent from this page and no bot token is
+      bundled — you configure yours, so there is no fake "live" feed here.</p>
+    </div>
+    <div class="panel dark">
+      <h3>SDK &amp; CLI</h3>
+      <p>Agents integrate with the <code>agent/</code> client: above-threshold payments queue via
+      <code>request_payment</code> automatically. The read-only <code>cli/</code>
+      (<code>leash status</code>, <code>leash policy</code>, <code>leash csv</code>) and the
+      <code>sdk/</code> package read the same vault state and build unsigned transactions —
+      signing always stays in your wallet. The EURC vault shown in state still runs vault v2;
+      the USDC demo vault above is v3.</p>
     </div>
   </div>
 
@@ -468,9 +593,13 @@
       <details><summary>Can one vault serve multiple agents?<span>+</span></summary>
         <p>Yes — that is the point. Each agent address gets its own policy: its own per-tx and daily caps, merchant allowlist, expiry, daily counter, and revoke switch. Revoking one agent never stops the others, and every payment event names the agent that paid. The live card above lists the vault's agents straight from chain.</p></details>
       <details><summary>Can normal wallets still pay?<span>+</span></summary>
-        <p>Yes. The demo merchant also mounts the stock x402 exact scheme, so ordinary Stellar wallets pay through a facilitator on the same endpoint. An MPP charge rail (Machine Payments Protocol) is pinned in an isolated package; its testnet settlement proof is still pending, so we do not claim it yet. Leash policy enforcement applies to the vault rail.</p></details>
+        <p>Yes. The demo merchant also mounts the stock x402 exact scheme, so ordinary Stellar wallets pay through a facilitator on the same endpoint. An MPP charge rail was explored and cancelled; it is not offered. Leash policy enforcement applies to the vault rail.</p></details>
       <details><summary>Is USDC the only asset?<span>+</span></summary>
-        <p>No — the vault contract is token-generic (any SEP-41 token). A second vault instance runs on testnet EURC and has settled a real EURC payment under policy (micro amount: testnet EURC liquidity is nearly empty, so only dust was obtainable without a captcha faucet). USDT0 is mainnet-only on Stellar, so it becomes available with a mainnet deploy of the same contract.</p></details>
+        <p>No — the vault contract is token-generic (any SEP-41 token). A second vault instance runs on testnet EURC (still vault v2, labeled as such) and has settled a real EURC payment under policy (micro amount: testnet EURC liquidity is nearly empty, so only dust was obtainable without a captcha faucet). USDT0 is mainnet-only on Stellar, so it becomes available with a mainnet deploy of the same contract.</p></details>
+      <details><summary>How do I get my own vault?<span>+</span></summary>
+        <p>Connect Varial on testnet and press "Create my vault" in the owner console. It deploys a fresh Leash vault (v3) owned by your wallet, holding testnet USDC, from the already-uploaded contract code — one signature, no server account. The vault id is kept in your browser; deposit, policy, approval, revoke, and withdraw then run on your vault, not the shared demo.</p></details>
+      <details><summary>What is the approval threshold?<span>+</span></summary>
+        <p>An optional per-agent line: payments at or below it go through instantly, payments above it (still inside the caps) wait in the owner's approval inbox. The owner approves to pay or rejects to cancel; unanswered requests expire. It is the difference between "agent may spend" and "agent may spend, but ask me first for anything big".</p></details>
       <details><summary>Where is the code?<span>+</span></summary>
         <p>Open source (MIT): Soroban vault contract with unit tests, Node agent client, dual-rail merchant server, and this dashboard. One command runs the rogue-agent demo end to end.</p></details>
     </div>
@@ -511,7 +640,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // Safeguards marquee (duplicated for the loop)
-const rules = ["Per-agent policies","Per-tx cap","Daily cap","Merchant allowlist","Expiry","Instant revoke","On-chain events","Replay guard"];
+const rules = ["Per-agent policies","Per-tx cap","Daily cap","Approval inbox","Office hours UTC","Category caps","Merchant allowlist","Expiry","Instant revoke","On-chain events"];
 $("marqueeTrack").innerHTML = [...rules, ...rules]
   .map((r, i) => `<span>${i % 2 ? `<b>${r}</b>` : r}</span><span class="dot">●</span>`).join("");
 
@@ -521,7 +650,26 @@ async function refresh() {
   try {
     const res = await fetch("/api/state");
     if (!res.ok) throw new Error("state " + res.status);
-    const s = await res.json();
+    renderState(await res.json());
+  } catch (err) {
+    $("policyStatus").textContent = "Chain read failed — retrying";
+    $("readAt").textContent = "Could not read testnet just now; numbers stay blank rather than guessed.";
+    if (!liveState) $("payList").innerHTML =
+      `<div class="empty">Live payments unavailable right now (chain read failed). This page retries automatically every 20 seconds.</div>`;
+  }
+}
+function v3Line(p, s) {
+  const bits = [];
+  if (BigInt(p.approvalThresholdStroops ?? p.approval_threshold ?? 0) > 0n)
+    bits.push("approve above $" + Number(p.approvalThresholdUsdc ?? 0).toFixed(2));
+  if (p.hoursEnabled) bits.push(`office hours ${p.startHour}:00–${p.endHour}:00 UTC`);
+  for (const c of p.categoryCaps ?? [])
+    bits.push(`${c.category} ≤ $${Number(c.dailyCapUsdc).toFixed(2)}/day`);
+  const cats = (p.allowlist ?? []).map(m => s.merchantCategories?.[m]).filter(Boolean);
+  if (cats.length) bits.push("merchant category: " + [...new Set(cats)].join(", "));
+  return bits.length ? bits.join(" · ") : "no approval threshold · 24h · no category caps";
+}
+function renderState(s) {
     liveState = s;
     const agents = s.agents ?? [];
     const active = agents.filter(a => a.policy?.status === "active").length;
@@ -548,7 +696,8 @@ async function refresh() {
             ? Math.min(100, Number(BigInt(p.spentTodayStroops) * 100n / BigInt(p.daily_cap))) : 0;
           return `
         <div class="agentrow">
-          <div><div class="who">${agentLabel(i)}</div><div class="mono">${short(a.address)}</div></div>
+          <div><div class="who">${agentLabel(i)}</div><div class="mono">${short(a.address)}</div>
+            ${p ? `<div class="v3line">${v3Line(p, s)}</div>` : ""}</div>
           <div class="stat"><div class="label">Per-tx cap</div><div class="val">${p ? usdc(p.per_tx_cap) : "—"}</div></div>
           <div class="stat"><div class="label">Daily cap</div><div class="val">${p ? usdc(p.daily_cap) : "—"}</div></div>
           <div class="stat"><div class="label">Spent today</div><div class="val">${p ? usdc(p.spentTodayStroops) : "—"}</div>
@@ -577,13 +726,12 @@ async function refresh() {
           <a href="${pay.explorer}" target="_blank" rel="noreferrer">Explorer ↗</a>
         </div>`).join("")
       : `<div class="empty">No vault payments in the recent ledger window yet. Run <span style="font-family:ui-monospace,monospace">npm run demo</span>.</div>`;
-  } catch (err) {
-    $("policyStatus").textContent = "Chain read failed — retrying";
-    $("readAt").textContent = "Could not read testnet just now; numbers stay blank rather than guessed.";
-    if (!liveState) $("payList").innerHTML =
-      `<div class="empty">Live payments unavailable right now (chain read failed). This page retries automatically every 20 seconds.</div>`;
-  }
+    $("eurcNote").textContent = s.eurcVault
+      ? `EURC vault ${short(s.eurcVault.vault)} · v${s.eurcVault.vaultVersion ?? 2}` : "";
+    renderInbox(s.pendingApprovals ?? [], "demo");
+    updateVaultBanner();
 }
+window.__leashRenderState = renderState; // test harness (mock state, labeled)
 refresh();
 setInterval(refresh, 20000);
 
@@ -613,6 +761,9 @@ document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 let walletAddress = null;
 let walletApi = null;
 const status = (msg) => { $("ownerStatus").textContent = msg; };
+const statusHtml = (html) => { $("ownerStatus").innerHTML = html; };
+const explorerTx = (hash) => "https://stellar.expert/explorer/testnet/tx/" + hash;
+const explorerContract = (id) => "https://stellar.expert/explorer/testnet/contract/" + id;
 const errMsg = (e) => String(e?.error?.message ?? e?.message ?? e?.error ?? e ?? "unknown error");
 const isRejection = (e) => /reject|denied|declin|cancel|not allowed|user refused/i.test(errMsg(e));
 
@@ -711,6 +862,9 @@ async function connectWallet() {
     ? "Wallet connected, but Varial is not on Testnet. Switch Varial to " +
       "Testnet before using owner actions."
     : "Wallet connected. Owner actions sign in Varial.");
+  updateVaultBanner();
+  if (activeContext === "mine") refreshOwnInbox();
+  else if (liveState) renderInbox(liveState.pendingApprovals ?? [], "demo");
   return address;
 }
 
@@ -728,6 +882,169 @@ $("connectBtn").addEventListener("click", async () => {
   } finally {
     $("connectBtn").disabled = false;
   }
+});
+
+// ---- Vault context: Demo vault (shared, v3) vs My vault (yours) ----
+let myVault = null;
+try { myVault = JSON.parse(localStorage.getItem("leash.myVault") || "null"); } catch {}
+let activeContext = "demo"; // "demo" | "mine"
+let ownPending = null; // pending approvals read from My vault, when active
+const activeVaultId = () => activeContext === "mine" && myVault
+  ? myVault.contractId : liveState?.vault;
+const activeOwner = () => activeContext === "mine" && myVault
+  ? myVault.owner : liveState?.owner;
+
+function updateVaultBanner() {
+  const banner = $("vaultBanner");
+  $("ctxDemoBtn").setAttribute("aria-pressed", String(activeContext === "demo"));
+  $("ctxMineBtn").setAttribute("aria-pressed", String(activeContext === "mine"));
+  $("ctxMineBtn").disabled = !myVault;
+  $("ctxMineBtn").textContent = myVault ? "My vault " + short(myVault.contractId) : "My vault";
+  if (activeContext === "mine" && myVault) {
+    banner.className = "vault-banner mine";
+    banner.innerHTML = `My vault <b>${short(myVault.contractId)}</b> (v3, yours) — owner ` +
+      `${short(myVault.owner)}. Deposit, policy, approval, revoke, and withdraw below act on ` +
+      `this vault. <a href="${explorerContract(myVault.contractId)}" target="_blank" rel="noreferrer">View on explorer</a>`;
+    $("vaultContextLabel").textContent =
+      "Demo vault · v3 · live from testnet (your vault is in the owner console)";
+  } else {
+    banner.className = "vault-banner";
+    const isDemoOwner = walletAddress && liveState && walletAddress === liveState.owner;
+    banner.textContent = isDemoOwner
+      ? "Demo vault (v3, shared): you are connected as its owner, so deposit, policy, approval, revoke, and withdraw work here."
+      : "Demo vault (v3, shared): anyone can look, but only its owner can deposit, set policy, approve, revoke, or withdraw. Visitor deposits are blocked — money sent to a shared demo vault could not be withdrawn by you. Create your own vault to run everything as its owner.";
+    $("vaultContextLabel").textContent = "Demo vault · v3 · agent allowances · live from testnet";
+  }
+}
+function setContext(ctx) {
+  if (ctx === "mine" && !myVault) { status("No vault of yours yet — connect Varial and press Create my vault."); return; }
+  activeContext = ctx;
+  updateVaultBanner();
+  if (ctx === "mine") refreshOwnInbox();
+  else renderInbox(liveState?.pendingApprovals ?? [], "demo");
+  status(ctx === "mine"
+    ? "Now acting on My vault " + short(myVault.contractId) + "."
+    : "Now viewing the shared Demo vault.");
+}
+$("ctxDemoBtn").addEventListener("click", () => setContext("demo"));
+$("ctxMineBtn").addEventListener("click", () => setContext("mine"));
+
+// ---- Approval inbox ----
+function renderInbox(pending, source) {
+  if (source !== activeContext) return; // stale render for other context
+  const owner = activeOwner();
+  const isOwner = walletAddress && owner && walletAddress === owner;
+  $("inboxNote").textContent =
+    (activeContext === "mine" ? "My vault: " : "Demo vault: ") +
+    "payments above an agent's approval threshold wait here. Only the vault owner can " +
+    "approve or reject; approving pays the merchant immediately (all caps re-checked on-chain)." +
+    (walletAddress && !isOwner ? " Your connected wallet is not this vault's owner, so approve/reject will be blocked before signing." : "");
+  $("inboxList").innerHTML = pending.length
+    ? pending.map((pay) => `
+      <div class="inboxrow">
+        <div class="amt">$${Number(pay.amountUsdc).toFixed(2)}</div>
+        <div><div>Request #${pay.id} · agent ${short(pay.agent)}</div>
+          <div class="mono">merchant ${short(pay.merchant)} · expires ${new Date(pay.expiresAt * 1000).toLocaleString()}</div></div>
+        <span class="statuspill expired">${pay.status ?? "Pending"}</span>
+        <span class="inbox-actions">
+          <button class="pill dark small" data-pending-action="approve_payment" data-pending-id="${pay.id}">Approve</button>
+          <button class="pill danger small" data-pending-action="reject_payment" data-pending-id="${pay.id}">Reject</button>
+        </span>
+      </div>`).join("")
+    : `<div class="empty" style="padding:16px 0">No pending approvals on the ${activeContext === "mine" ? "My" : "Demo"} vault right now.</div>`;
+  document.querySelectorAll("[data-pending-action]").forEach((btn) =>
+    btn.addEventListener("click", () =>
+      ownerAction(btn.dataset.pendingAction, { pendingId: btn.dataset.pendingId })));
+}
+window.__leashRenderInbox = renderInbox; // test harness
+
+// Read My vault's inbox directly from chain (best-effort, simulate).
+async function refreshOwnInbox() {
+  if (!myVault || !walletAddress) {
+    renderInbox(ownPending ?? [], "mine");
+    if (!walletAddress) status("Connect Varial to read My vault's approval inbox.");
+    return;
+  }
+  try {
+    const S = await loadSdk();
+    const rpc = window.__LEASH_RPC__ ?? new S.rpc.Server(window.LeashOwnerCore.RPC_URL);
+    const account = await rpc.getAccount(walletAddress);
+    const tx = new S.TransactionBuilder(account, {
+      fee: "1000000", networkPassphrase: S.Networks.TESTNET,
+    }).addOperation(new S.Contract(myVault.contractId).call("get_pending_payments"))
+      .setTimeout(60).build();
+    const sim = await rpc.simulateTransaction(tx);
+    if (sim.error) throw new Error(sim.error);
+    const raw = S.scValToNative(sim.result.retval) ?? [];
+    ownPending = raw.map((pay) => ({
+      id: String(pay.id), agent: pay.agent, merchant: pay.merchant,
+      amountUsdc: (Number(BigInt(pay.amount)) / 1e7).toString(),
+      expiresAt: Number(pay.expires_at),
+      status: Array.isArray(pay.status) ? pay.status[0] : String(pay.status ?? "Pending"),
+    }));
+  } catch (err) {
+    // Never clobber an action result message with a background read error.
+    ownPending = ownPending ?? [];
+    renderInbox(ownPending, "mine");
+    $("inboxNote").textContent +=
+      " (Inbox read failed just now: " + errMsg(err).slice(0, 100) + ")";
+    return;
+  }
+  renderInbox(ownPending, "mine");
+}
+
+// ---- Address chips: shortened display + copy, full value preserved ----
+function wireChip(inputId, chipId) {
+  const input = $(inputId), chip = $(chipId);
+  const draw = () => {
+    const values = input.value.split(",").map((v) => v.trim()).filter(Boolean);
+    chip.innerHTML = values.map((v, i) =>
+      `<span>${short(v)}</span><button type="button" data-copy="${i}">Copy</button>`).join("");
+    chip.querySelectorAll("[data-copy]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const value = values[Number(btn.dataset.copy)];
+        try { await navigator.clipboard.writeText(value); btn.textContent = "Copied ✓"; }
+        catch { input.select(); btn.textContent = "Select + copy"; }
+        setTimeout(draw, 1600);
+      }));
+  };
+  input.addEventListener("input", draw);
+  draw();
+}
+wireChip("agentInput", "agentChip");
+wireChip("allowlistInput", "allowlistChip");
+wireChip("merchantInput", "merchantChip");
+
+// ---- Policy templates (values from templates/*.json, inlined) ----
+const TEMPLATES = {
+  research: { label: "Research agent", perTxCap: "0,10", dailyCap: "5", expiryDays: "30",
+    note: "pay-per-call data/research APIs" },
+  trading: { label: "Trading-data agent", perTxCap: "1,00", dailyCap: "25", expiryDays: "14",
+    note: "paid market-data feeds (caps API spend only; Leash does not place trades)" },
+  content: { label: "Content agent", perTxCap: "0,50", dailyCap: "10", expiryDays: "30",
+    note: "per-call image/audio/transcription APIs" },
+};
+document.querySelectorAll("[data-template]").forEach((btn) =>
+  btn.addEventListener("click", () => {
+    const t = TEMPLATES[btn.dataset.template];
+    $("perTxInput").value = t.perTxCap;
+    $("dailyInput").value = t.dailyCap;
+    $("expiryDaysInput").value = t.expiryDays;
+    status(`${t.label} template applied: per-tx ${t.perTxCap}, daily ${t.dailyCap} USDC, ` +
+      `${t.expiryDays}-day expiry — for ${t.note}. Check the agent + allowlist, then Set policy.`);
+  }));
+
+// ---- CSV export of payments currently in state ----
+$("csvBtn").addEventListener("click", () => {
+  const rows = [["tx_hash", "ledger", "closed_at", "agent", "merchant", "amount_usdc", "explorer"]];
+  for (const pay of liveState?.payments ?? [])
+    rows.push([pay.txHash, pay.ledger, pay.closedAt, pay.agent, pay.merchant,
+      pay.amountUsdc, pay.explorer]);
+  const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = "leash-payments.csv"; a.click();
+  URL.revokeObjectURL(url);
 });
 
 document.querySelectorAll("[data-action]").forEach(btn =>
@@ -760,34 +1077,53 @@ function loadSdk() {
 }
 
 let actionBusy = false;
-async function ownerAction(action) {
+async function ownerAction(action, extra = {}) {
   if (actionBusy) return;
-  const label = { deposit: "Deposit", withdraw: "Withdraw",
-    set_policy: "Set policy", revoke: "Revoke agent" }[action] ?? action;
+  const label = window.LeashOwnerCore?.ACTION_LABELS?.[action] ?? action;
   try {
     if (!walletAddress || !walletApi) { status("Connect Varial first."); return; }
-    if (!liveState) { status("Loading live vault state…"); await refresh(); }
-    if (!liveState) { status("Could not read the vault from testnet yet — wait a few seconds and retry."); return; }
+    if (action !== "create_vault") {
+      if (!liveState) { status("Loading live vault state…"); await refresh(); }
+      if (!liveState && activeContext === "demo") {
+        status("Could not read the demo vault from testnet yet — wait a few seconds and retry."); return;
+      }
+      if (activeContext === "mine" && !myVault) {
+        status("No vault of yours yet — press Create my vault first."); return;
+      }
+    }
     if (!walletApi.signTransaction)
       throw new Error("Varial API mismatch: signTransaction not available. Update Varial and reconnect.");
     if (!window.LeashOwnerCore)
       throw new Error("Owner console library did not load. Reload the page and try again.");
     actionBusy = true;
-    document.querySelectorAll("[data-action]").forEach(b => b.disabled = true);
+    document.querySelectorAll("[data-action],[data-pending-action]").forEach(b => b.disabled = true);
     const S = await loadSdk();
     const result = await window.LeashOwnerCore.executeOwnerAction({
       sdk: S,
       rpc: window.__LEASH_RPC__ ?? undefined,
       action,
-      vault: liveState.vault,
+      vault: activeVaultId(),
       walletAddress,
-      ownerAddress: liveState.owner,
+      ownerAddress: action === "create_vault" ? walletAddress : activeOwner(),
+      context: { isDemoVault: activeContext === "demo" },
       inputs: {
         amount: $("amountInput").value,
         perTxCap: $("perTxInput").value,
         dailyCap: $("dailyInput").value,
         agent: $("agentInput").value,
         allowlist: $("allowlistInput").value,
+        approvalThreshold: $("thresholdInput").value,
+        hoursEnabled: $("hoursEnabledInput").checked,
+        startHour: $("startHourInput").value,
+        endHour: $("endHourInput").value,
+        categoryCaps: [
+          { category: $("cat1Name").value, cap: $("cat1Cap").value },
+          { category: $("cat2Name").value, cap: $("cat2Cap").value },
+        ],
+        expiryDays: $("expiryDaysInput").value,
+        merchant: $("merchantInput").value,
+        category: $("merchantCategoryInput").value,
+        pendingId: extra.pendingId,
       },
       onStatus: status,
       sign: async (xdr) => {
@@ -799,9 +1135,21 @@ async function ownerAction(action) {
           ? signed : signed?.signedTxXdr ?? signed?.signedTransaction ?? null;
       },
     });
-    status(label + (result.pending ? " submitted (still confirming): " : " confirmed ✓ ") +
-      result.hash + "\nExplorer: https://stellar.expert/explorer/testnet/tx/" + result.hash);
+    if (action === "create_vault" && result.contractId) {
+      myVault = { contractId: result.contractId, owner: walletAddress };
+      try { localStorage.setItem("leash.myVault", JSON.stringify(myVault)); } catch {}
+      activeContext = "mine";
+      updateVaultBanner();
+    }
+    statusHtml(label + (result.pending ? " submitted (still confirming) " : " confirmed ✓ ") +
+      short(result.hash) +
+      ` · <a href="${explorerTx(result.hash)}" target="_blank" rel="noreferrer">View on explorer</a>` +
+      (action === "create_vault" && result.contractId
+        ? `<br/>My vault ${short(result.contractId)} is ready — deposit and set a policy below. ` +
+          `<a href="${explorerContract(result.contractId)}" target="_blank" rel="noreferrer">View vault</a>`
+        : ""));
     setTimeout(refresh, 3000);
+    if (activeContext === "mine") setTimeout(refreshOwnInbox, 3500);
   } catch (err) {
     status(isRejection(err)
       ? label + " rejected in Varial. Nothing was sent."
@@ -810,9 +1158,11 @@ async function ownerAction(action) {
           ? "\nDetail: " + String(err.detail).slice(0, 300) : ""));
   } finally {
     actionBusy = false;
-    document.querySelectorAll("[data-action]").forEach(b => b.disabled = false);
+    document.querySelectorAll("[data-action],[data-pending-action]").forEach(b => b.disabled = false);
+    updateVaultBanner();
   }
 }
+updateVaultBanner();
 </script>
 </body>
 </html>

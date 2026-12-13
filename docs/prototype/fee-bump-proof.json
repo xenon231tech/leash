@@ -1,0 +1,34 @@
+{
+  "network": "stellar:testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "vaultContractId": "CCS7PRHWIE3DZEV5YA352AUQITRUTF2DBDG776FJX7MOISPDOX7Q7Z7D",
+  "agent": "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M",
+  "sponsorFeePayer": "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV",
+  "merchant": "GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD",
+  "amountStroops": "100000",
+  "amountUsdc": "0.01",
+  "txHash": "bd01aa688424fed5c9fb71825b35841517f5dfe462575b0ec5a33b366123e47f",
+  "explorer": "https://stellar.expert/explorer/testnet/tx/bd01aa688424fed5c9fb71825b35841517f5dfe462575b0ec5a33b366123e47f",
+  "innerTxFeeStroops": "13988",
+  "innerResourceFeeStroops": "13888",
+  "feeBumpDeclaredFeeStroops": "14088",
+  "horizon": {
+    "feeAccount": "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV",
+    "feeChargedStroops": "9131",
+    "sourceAccount": "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M",
+    "envelopeType": "fee-bump (see explorer)",
+    "successful": true
+  },
+  "balancesBefore": {
+    "agentXlm": "9995.7800377",
+    "sponsorXlm": "1910.6003382",
+    "merchantUsdc": "2.0500000"
+  },
+  "balancesAfter": {
+    "agentXlm": "9995.7800377",
+    "sponsorXlm": "1910.5994251",
+    "merchantUsdc": "2.0600000"
+  },
+  "agentPaidFee": false,
+  "recordedAt": "2026-12-13T03:51:27.812Z"
+}

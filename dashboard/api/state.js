@@ -2,9 +2,12 @@
 // /api/state. Read-only Stellar testnet queries (Soroban RPC simulate +
 // getEvents). No secrets: owner actions sign in-browser via Varial (formerly Freighter).
 // Logic mirrors shared/chain.mjs (kept self-contained for deployment).
-// Vault v2 is multi-agent: state lists every registered agent with
-// its own policy (caps, spent today, status), read in one
-// get_all_policies call.
+// Vault v3 is multi-agent: state lists every registered agent with
+// its own policy (caps, spent today, status, approval threshold,
+// office hours, category caps), the owner approval inbox
+// (pendingApprovals), and merchant categories. Response stays
+// backward compatible: v3 data is additive. The EURC vault still
+// runs v2 and is labeled as such.
 import * as StellarSdk from "@stellar/stellar-sdk";
 
 const NETWORK_PASSPHRASE = StellarSdk.Networks.TESTNET;
@@ -13,11 +16,13 @@ const USDC_CONTRACT = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
 const USDC_DECIMALS = 7;
 const VAULT =
   process.env.VAULT_CONTRACT_ID ??
-  "CCS7PRHWIE3DZEV5YA352AUQITRUTF2DBDG776FJX7MOISPDOX7Q7Z7D";
+  "CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR";
 const EURC_CONTRACT = "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ";
 const EURC_VAULT =
   process.env.EURC_VAULT_CONTRACT_ID ??
   "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD";
+const VAULT_WASM_HASH =
+  "dc3dcbc65002d62efd57b57dd4cebcfa92a1da1ec1891c41de2bdcafab80f186";
 const OWNER =
   process.env.OWNER_ADDRESS ??
   "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV";
@@ -58,12 +63,63 @@ function policyView(policy) {
     dailyCapUsdc: fmtUsdc(p.daily_cap),
     spentTodayStroops: spentEffective.toString(),
     spentTodayUsdc: fmtUsdc(spentEffective),
+    approvalThresholdStroops: String(p.approval_threshold ?? "0"),
+    approvalThresholdUsdc: fmtUsdc(p.approval_threshold ?? 0),
+    hoursEnabled: Boolean(p.hours_enabled),
+    startHour: Number(p.start_hour ?? 0),
+    endHour: Number(p.end_hour ?? 0),
+    categoryCaps: (p.category_caps ?? []).map((c) => ({
+      category: c.category,
+      dailyCapStroops: String(c.daily_cap),
+      dailyCapUsdc: fmtUsdc(c.daily_cap),
+    })),
     status: p.revoked
       ? "revoked"
       : Number(p.expiry) * 1000 <= Date.now()
         ? "expired"
         : "active",
   };
+}
+
+function pendingStatusName(status) {
+  if (typeof status === "string") return status;
+  if (Array.isArray(status)) return String(status[0] ?? "Pending");
+  if (status && typeof status === "object") return Object.keys(status)[0] ?? "Pending";
+  return "Pending";
+}
+
+/** Owner approval inbox (v3). Best-effort: never breaks state. */
+async function getPendingApprovals() {
+  try {
+    const pending = await simulateRead(VAULT, "get_pending_payments", [], OWNER);
+    return {
+      pendingApprovals: (pending ?? []).map((raw) => {
+        const p = jsonSafe(raw);
+        return {
+          id: String(p.id), agent: p.agent, merchant: p.merchant,
+          amountStroops: String(p.amount), amountUsdc: fmtUsdc(p.amount),
+          createdAt: Number(p.created_at), expiresAt: Number(p.expires_at),
+          status: pendingStatusName(p.status),
+        };
+      }),
+    };
+  } catch (err) {
+    return { pendingApprovals: [],
+      pendingApprovalsError: String(err?.message ?? err).slice(0, 200) };
+  }
+}
+
+/** Merchant -> category for allowlisted merchants (v3). Best-effort. */
+async function getMerchantCategories(agents) {
+  const merchants = [...new Set(agents.flatMap((a) => a.policy?.allowlist ?? []))];
+  const entries = await Promise.all(merchants.map(async (merchant) => {
+    try {
+      const category = await simulateRead(VAULT, "get_merchant_category",
+        [StellarSdk.Address.fromString(merchant).toScVal()], OWNER);
+      return [merchant, category ?? null];
+    } catch { return [merchant, null]; }
+  }));
+  return Object.fromEntries(entries);
 }
 
 async function getVaultState() {
@@ -77,9 +133,19 @@ async function getVaultState() {
     address,
     policy: policyView(policy),
   }));
+  const [pending, merchantCategories] = await Promise.all([
+    getPendingApprovals(),
+    getMerchantCategories(agents),
+  ]);
   return {
     network: "stellar:testnet",
     vault: VAULT,
+    vaultVersion: 3,
+    wasmHash: VAULT_WASM_HASH,
+    pendingApprovals: pending.pendingApprovals,
+    ...(pending.pendingApprovalsError
+      ? { pendingApprovalsError: pending.pendingApprovalsError } : {}),
+    merchantCategories,
     owner,
     token: USDC_CONTRACT,
     balanceStroops: balance.toString(),
@@ -138,6 +204,8 @@ async function getEurcVaultState() {
       simulateRead(EURC_VAULT, "get_all_policies", [], OWNER),
     ]);
     return {
+      vaultVersion: 2,
+      versionNote: "EURC vault still runs vault v2 (no approval inbox / office hours / category caps)",
       asset: "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO",
       token: EURC_CONTRACT,
       vault: EURC_VAULT,
@@ -149,7 +217,7 @@ async function getEurcVaultState() {
       })),
     };
   } catch (err) {
-    return { vault: EURC_VAULT, token: EURC_CONTRACT, error: String(err?.message ?? err) };
+    return { vault: EURC_VAULT, vaultVersion: 2, token: EURC_CONTRACT, error: String(err?.message ?? err) };
   }
 }
 

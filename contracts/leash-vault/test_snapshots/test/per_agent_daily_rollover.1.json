@@ -557,6 +557,22 @@
                   },
                   {
                     "key": {
+                      "symbol": "approval_threshold"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "category_caps"
+                    },
+                    "val": {
+                      "vec": []
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "daily_cap"
                     },
                     "val": {
@@ -573,10 +589,26 @@
                   },
                   {
                     "key": {
+                      "symbol": "end_hour"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "expiry"
                     },
                     "val": {
                       "u64": "1797259200"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "hours_enabled"
+                    },
+                    "val": {
+                      "bool": false
                     }
                   },
                   {
@@ -601,6 +633,14 @@
                     },
                     "val": {
                       "i128": "10000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "start_hour"
+                    },
+                    "val": {
+                      "u32": 0
                     }
                   }
                 ]
@@ -645,6 +685,22 @@
                   },
                   {
                     "key": {
+                      "symbol": "approval_threshold"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "category_caps"
+                    },
+                    "val": {
+                      "vec": []
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "daily_cap"
                     },
                     "val": {
@@ -661,10 +717,26 @@
                   },
                   {
                     "key": {
+                      "symbol": "end_hour"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "expiry"
                     },
                     "val": {
                       "u64": "1797259200"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "hours_enabled"
+                    },
+                    "val": {
+                      "bool": false
                     }
                   },
                   {
@@ -689,6 +761,14 @@
                     },
                     "val": {
                       "i128": "10000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "start_hour"
+                    },
+                    "val": {
+                      "u32": 0
                     }
                   }
                 ]
@@ -737,12 +817,36 @@
                       "key": {
                         "vec": [
                           {
+                            "symbol": "NextPendingId"
+                          }
+                        ]
+                      },
+                      "val": {
+                        "u64": "1"
+                      }
+                    },
+                    {
+                      "key": {
+                        "vec": [
+                          {
                             "symbol": "Owner"
                           }
                         ]
                       },
                       "val": {
                         "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"
+                      }
+                    },
+                    {
+                      "key": {
+                        "vec": [
+                          {
+                            "symbol": "PendingIds"
+                          }
+                        ]
+                      },
+                      "val": {
+                        "vec": []
                       }
                     },
                     {

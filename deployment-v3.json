@@ -1,0 +1,87 @@
+{
+  "network": "stellar:testnet",
+  "version": 3,
+  "vaultContractId": "CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR",
+  "wasmHash": "dc3dcbc65002d62efd57b57dd4cebcfa92a1da1ec1891c41de2bdcafab80f186",
+  "uploadTx": "a3870b813e0afc90e68efc7fe0c9be3864b46937c824069491447846ba381ac1",
+  "createTx": "8279ceac7201a3e7d820beb0c4060216363ca26303fafef5d5e041c7c5399e65",
+  "owner": "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV",
+  "agents": {
+    "agentA": "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M",
+    "agentB": "GCLTJ6C67SGSCJGQZRTYL2MJG4Z7ZDG3JJZCA734QJVQAXPUWXTATG3L"
+  },
+  "merchant": "GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD",
+  "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "tokenNote": "v3 demo vault is USDC only; contract is token-generic, EURC vault (deployment-eurc.json) still runs v2 wasm until redeployed",
+  "previousVault": "CCS7PRHWIE3DZEV5YA352AUQITRUTF2DBDG776FJX7MOISPDOX7Q7Z7D",
+  "deployedAt": "2026-12-13T03:53:17.681Z",
+  "proof": {
+    "deposit": "b9c079b86f1d68440426b95b1e6e5304e0dfe977b9ed2bd1b6528f6a12853167",
+    "setMerchantCategory": "147a1a417f03750db44abaf978c80ed4b7a586f0b1a067c19d07008fc7deb058",
+    "setPolicyA": "73b24f934c52ab5e4c0159650803c418e8988958f5983a3430be255f7690e998",
+    "setPolicyB": "6ba7db6c79c6d9063e8935b7f6979da8d5a9137669de11ff3315a8bf7fbcfd2d",
+    "normalPay": "93b8bd6f5f66ff887259f5edf6ecd677c40b1c0634ed6f041a6255f00f6910ca",
+    "requestApprove": {
+      "requestTx": "f03eeeeaa0cf1c2367b9b8a8e79764c2622735ed44474d6eb7f0543166bc46ec",
+      "id": "1",
+      "approveTx": "a8de6581ad020be3dfd705e4ecb12c787fd75c70194f898c9a9d5ce2c7ffc751"
+    },
+    "requestReject": {
+      "requestTx": "a19ec94d8aad147f8da8adaa8d4bf56814e7202436d7f019a0d440f33a1dcacc",
+      "id": "2",
+      "rejectTx": "c2ababcf95d4c341791c93ea46206e068ff4e00e523ee8e52113ce4a8b6f151c",
+      "approveAfterRejectSim": "PendingNotPending"
+    },
+    "requestExpire": {
+      "requestTx": "4dbaaf919d2f73392ff9acbf4c2e618b702f62819c574bc15abe70a4bfab060d",
+      "id": "3",
+      "ttlSecs": 60,
+      "expireTooEarlySim": "PendingNotExpired",
+      "approveAfterExpirySim": "PendingExpired",
+      "expireTx": "bed97cdbe495709bdc1a4980eb257a236c495494a749dda37eee0b87c780473f"
+    },
+    "officeHours": {
+      "utcHourAtTest": 3,
+      "windowUtc": [
+        5,
+        6
+      ],
+      "setPolicyTx": "d5137b2f485733714b44cce13d66a0d73efa38b78eff183321c24454712a8f2d",
+      "simError": "OutsideOfficeHours",
+      "failedTx": "534e4960006f51fff6c16081985ec82f0e4e50c8ebe1283445c75039ab483dd2",
+      "fixPolicyTx": "c81706ff01e6dc1127c8fd523cb2bf68bb929c2750b83f7706172570305f0567",
+      "payAfterFixTx": "fb7fece9d15e1837fcf3281cc3e1682e19aef7c1ef72840348d1366be4104b48"
+    },
+    "categoryCap": {
+      "setPolicyTx": "d532f73e7041f5e47cbc33393ed49a9313ada45e8ef3a4a29939e2e2d5161fe8",
+      "payWithinCapTx": "ba7240a09000164930b66667566377987d462c265b828eec0d9feb6c199cf0c0",
+      "simError": "CategoryCapExceeded",
+      "failedTx": "f25eb515ac8aa17c1dfca2b4655ed4fe7c944c27201a9456358b9bf2f71129cd"
+    },
+    "rogueOverspend": {
+      "simError": "PerTxCapExceeded",
+      "failedTx": "9449cbf27c5c09ca72c173e7d411cce39551d0ca34447f4f288195087c1c3ea5"
+    },
+    "directAboveThreshold": {
+      "simError": "ApprovalRequired",
+      "failedTx": "bb93e2499a19eda68a4fee6c802a8a792e6563ca6ed77214237704008e069807"
+    },
+    "revokeIsolation": {
+      "payBBeforeTx": "a8c1b0c28ac8203d9d46962d1c91379572108604a0fac8b092a1bb3a2be8fe06",
+      "revokeATx": "f142a8af3fb4a94ae92a6221e21b55cc29fa102c2592a8ad1ec122d9324e7860",
+      "payARevokedSim": "Revoked",
+      "payBAfterTx": "409a60fb61487617047fa62c2d98c451ec38fd3a78a2f6ebf31a7d06a6d24de5"
+    },
+    "reenableA": "33eb68acf11d69b0214925a70422f2b5dd57a05b3086912d3c3ce448fe18502a"
+  },
+  "finalState": {
+    "vaultBalanceStroops": "43500000",
+    "merchantUsdcStroops": "27100000",
+    "merchantDeltaStroops": "6500000",
+    "agentAPolicy": "perTx 0.50, daily 5.00, approvalThreshold 0.10, officeHours disabled, categoryCaps [{api: 1.00/day}], allowlist [merchant]",
+    "agentBPolicy": "perTx 0.25, daily 1.00 (legacy set_policy; no threshold/hours/category caps), allowlist [merchant]",
+    "merchantCategory": "api",
+    "expiry": 1797738785
+  },
+  "provedAt": "2026-12-13T03:56:18.871Z"
+}
