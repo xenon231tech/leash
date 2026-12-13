@@ -1246,3 +1246,117 @@ fn pending_and_approved_event_wire_format() {
         ]
     );
 }
+
+// ---------- v4 ----------
+#[contract]
+pub struct MockOracle;
+#[contractimpl]
+impl MockOracle {
+    pub fn decimals(_env: Env) -> u32 { 14 }
+    pub fn lastprice(env: Env, _asset: OracleAsset) -> Option<PriceData> {
+        // $2.00 at 14 decimals, fresh at ledger time.
+        Some(PriceData { price: 200_000_000_000_000, timestamp: env.ledger().timestamp() })
+    }
+}
+
+#[test]
+fn auto_freeze_velocity() {
+    let s = setup(); funded_with_policy(&s);
+    s.vault.set_freeze_config(&s.agent, &2, &3600, &600);
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 10));
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 10));
+    // Third within window trips freeze: call succeeds, no funds move.
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 10));
+    assert_eq!(s.token.balance(&s.merchant), USDC / 5);
+    let st = s.vault.get_freeze_state(&s.agent).unwrap();
+    assert!(st.frozen_until > NOW);
+    assert_eq!(s.vault.try_pay(&s.agent, &s.merchant, &1), Err(Ok(Error::Frozen)));
+    s.vault.unfreeze(&s.agent);
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 10));
+    assert_eq!(s.token.balance(&s.merchant), USDC / 5 + USDC / 10);
+}
+
+#[test]
+fn usd_caps_via_oracle() {
+    let s = setup(); funded_with_policy(&s);
+    let oracle_id = s.env.register(MockOracle, ());
+    s.vault.set_oracle(&Some(oracle_id), &Symbol::new(&s.env, "USDC"));
+    // Token priced $2: 0.4 token = $0.80 > $0.50 per-tx USD cap.
+    s.vault.set_usd_caps(&s.agent, &(USDC / 2), &(2 * USDC));
+    assert_eq!(s.vault.try_pay(&s.agent, &s.merchant, &(USDC * 4 / 10)), Err(Ok(Error::UsdCapExceeded)));
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 5)); // $0.40 ok
+    // Daily USD: spent $0.40 + $0.40 = $0.80 ok, next exceeds $1.00? cap is 2*USDC=$2
+    s.vault.pay(&s.agent, &s.merchant, &(USDC / 5));
+    assert_eq!(s.token.balance(&s.merchant), USDC * 2 / 5);
+}
+
+#[test]
+fn multisig_config_validation() {
+    let s = setup(); funded_with_policy(&s);
+    let signers = Vec::from_array(&s.env, [s.stranger.clone()]);
+    // threshold must equal signer count (N-of-N)
+    assert_eq!(s.vault.try_set_multisig(&signers, &0), Err(Ok(Error::InvalidConfig)));
+    s.vault.set_multisig(&signers, &1);
+    assert_eq!(s.vault.get_multisig().unwrap().threshold, 1);
+    // mock_all_auths: owner+cosigner both authorized in tests
+    s.vault.withdraw(&s.owner, &USDC);
+    s.vault.set_multisig(&Vec::new(&s.env), &0);
+    assert_eq!(s.vault.get_multisig().unwrap().signers.len(), 0);
+}
+
+#[test]
+fn deadman_switch() {
+    let s = setup(); funded_with_policy(&s);
+    s.vault.set_deadman(&Some(s.stranger.clone()), &3600);
+    assert_eq!(s.vault.try_trigger_deadman(), Err(Ok(Error::DeadmanNotDue)));
+    s.env.ledger().with_mut(|li| li.timestamp = NOW + 3601);
+    s.vault.trigger_deadman();
+    assert_eq!(s.token.balance(&s.stranger), 50 * USDC);
+    assert_eq!(s.vault.balance(), 0);
+}
+
+#[test]
+fn subscription_executes_when_due() {
+    let s = setup(); funded_with_policy(&s);
+    let id = s.vault.create_subscription(&s.agent, &s.merchant, &(USDC / 10), &3600, &NOW, &(NOW + DAY_SECS));
+    s.vault.execute_subscription(&id);
+    assert_eq!(s.token.balance(&s.merchant), USDC / 10);
+    assert_eq!(s.vault.try_execute_subscription(&id), Err(Ok(Error::SubscriptionNotDue)));
+    s.env.ledger().with_mut(|li| li.timestamp = NOW + 3600);
+    s.vault.execute_subscription(&id);
+    assert_eq!(s.token.balance(&s.merchant), USDC / 5);
+    s.vault.cancel_subscription(&id);
+    s.env.ledger().with_mut(|li| li.timestamp = NOW + 7200);
+    assert_eq!(s.vault.try_execute_subscription(&id), Err(Ok(Error::SubscriptionInactive)));
+}
+
+#[test]
+fn escrow_hold_release_refund() {
+    let s = setup(); funded_with_policy(&s);
+    let id = s.vault.escrow_hold(&s.agent, &s.merchant, &(USDC / 2), &(NOW + 600), &(NOW + 3600));
+    assert_eq!(s.vault.escrow_reserved(), USDC / 2);
+    assert_eq!(s.vault.available_balance(), 50 * USDC - USDC / 2);
+    assert_eq!(s.token.balance(&s.merchant), 0);
+    // owner releases early
+    s.vault.escrow_release(&id);
+    assert_eq!(s.token.balance(&s.merchant), USDC / 2);
+    assert_eq!(s.vault.escrow_reserved(), 0);
+    assert_eq!(s.vault.try_escrow_release(&id), Err(Ok(Error::EscrowNotHeld)));
+    let id2 = s.vault.escrow_hold(&s.agent, &s.merchant, &(USDC / 4), &(NOW + 600), &(NOW + 3600));
+    s.vault.escrow_refund(&id2);
+    assert_eq!(s.vault.escrow_reserved(), 0);
+    assert_eq!(s.token.balance(&s.merchant), USDC / 2);
+}
+
+#[test]
+fn budget_link_one_time() {
+    let s = setup(); funded_with_policy(&s);
+    let secret = Bytes::from_array(&s.env, b"leash-secret-code-1");
+    let hash = s.env.crypto().sha256(&secret).to_bytes();
+    let id = s.vault.create_budget_link(&s.agent, &s.merchant, &(USDC / 4), &(NOW + 3600), &hash);
+    let wrong = Bytes::from_array(&s.env, b"wrong");
+    assert_eq!(s.vault.try_redeem_budget_link(&id, &wrong), Err(Ok(Error::InvalidCode)));
+    s.vault.redeem_budget_link(&id, &secret);
+    assert_eq!(s.token.balance(&s.merchant), USDC / 4);
+    assert_eq!(s.vault.try_redeem_budget_link(&id, &secret), Err(Ok(Error::BudgetLinkRedeemed)));
+}

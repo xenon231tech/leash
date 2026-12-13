@@ -1,0 +1,90 @@
+{
+  "network": "stellar:testnet",
+  "version": 4,
+  "vaultContractId": "CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W",
+  "wasmHash": "d54e7b0817f646006e5e2945bb8356aedf5786baed48ffb2dffb3d9bfddad10f",
+  "uploadTx": "281c6c766a04a1ebc4e9fa3eb4b50d8dbd09eac4270771a26a8f0061d64c07dd",
+  "createTx": "e37e73a2c8e4f6e3aa30676bbb824a060de0966a3a08601df1fe0e076ed731df",
+  "owner": "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV",
+  "agents": {
+    "agentA": "GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M",
+    "agentB": "GCLTJ6C67SGSCJGQZRTYL2MJG4Z7ZDG3JJZCA734QJVQAXPUWXTATG3L"
+  },
+  "merchant": "GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD",
+  "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+  "oracleAsset": "USDC",
+  "previousVault": "CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR",
+  "deployedAt": "2026-12-13T04:12:18.583Z",
+  "proof": {
+    "deposit": "a2cc1b66268ddab78d9736b3283b39ba7c62af2e6653abb652bd1146508f88f6",
+    "setMerchantCategory": "b78d31f56e7dec3526f72d2e3eac1bd91f89fd35eebc8e069e0f1702ff790289",
+    "setPolicyA": "388dcab1460d30eb9001f8388c2e9bfe27dc081a9d7845e95743bc0a0b616644",
+    "setPolicyB": "14d7f7d06eee06b1e7130ae431b9e8ba0d5aaffc83fa9e9439e3e72ce6aecf33",
+    "oracle": {
+      "setOracleTx": "1e88aa145265594f4d8631a1a3c3111b04ca0a553c4f9d65cc1c6286fe97b857",
+      "setUsdCapsTx": "9e36db2a8ae97f13867b137880f089f9381db789c84f89d1cd8fc8d8097eaa6d",
+      "overUsdCapSim": "UsdCapExceeded",
+      "setUsdCapsBTx": "be3c7da5563ab6f01f20f6b7972680d2b3da42fae8cd3486d13e947e33a57e1f",
+      "overUsdCapBSim": "UsdCapExceeded",
+      "payWithinUsdCapTx": "ef6be03729703e662d90f14ffebbb9f453dca5db98e930d0fcae2d6fafd34f25",
+      "relaxBTx": "b0d079476d4d06d8099eaeec80179748dc053fbd0d3711a96278eca38013238c"
+    },
+    "freeze": {
+      "resetTx": "10dcf9c17d0383b30795532e45f1b7f79d10c761f94b656a4a267ecc3c21f40e",
+      "setConfigTx": "578e51016646b47653bb277f410738d5de3b92c0602e144d9663d16c7f65ec69",
+      "pay1Tx": "be6837968731c1e60fca3830e8a9ae9639ee4799b54536168f6478945b5f4d18",
+      "pay2Tx": "bc88f1af2284868f9e422ef5cee983d582f6ed98c291a5636dad12d38604ca4e",
+      "tripTx": "51fc87987d8f8bf16aa9dccd1eb94ff61bfa6407e5724b19e972c94dbc8f1551",
+      "frozenUntil": 1797136097,
+      "frozenSim": "Frozen",
+      "unfreezeTx": "2aabeaee9267e4b4ccf6f5c9486b9c68cd49cfb63df918f50b892389fdda04d5",
+      "payAfterUnfreezeTx": "37dfc1b72a7c46b489d3893adcf815cd8793eac0f660ff26818006fef5d8c161"
+    },
+    "subscription": {
+      "createTx": "fff9d771e53ce4c0c559c7cae4472aa46ae5851e898e1043c52aab58d4152bf1",
+      "id": "2",
+      "executeTx": "8867fbe9a7d50861bf440504034d97804da6081aa232a029f2a6118adf59512c",
+      "notDueSim": "SubscriptionNotDue"
+    },
+    "escrow": {
+      "holdTx": "b7d5311ccbde18b790dea03cdff36519014fb07248cb54921d0b334ea38347f0",
+      "id": "3",
+      "releaseTx": "7a8623a2f2a542f5412553fcf6d82c9eac551da1e41a99f4d8caaba2206c48a8",
+      "hold2Tx": "8ff498ba80eead3826bdf77a9ba76c83773d68b861f0068ad037bf1a84c2694f",
+      "id2": "4",
+      "refundTx": "8a1ae5b4af6318b41ef1b13fa6143b72d8949409ab8f916d069900ce44022fa6"
+    },
+    "budgetLink": {
+      "createTx": "83e55deb74f646e1625bc9b8ea955c3bf530516513187b1b16298ae926ede230",
+      "id": "2",
+      "wrongCodeSim": "InvalidCode",
+      "redeemTx": "9b4ae780b87db98aa4bbf79b3d249a80e2f785b6ab0c829d8024d660a1074d1a",
+      "replaySim": "BudgetLinkRedeemed"
+    },
+    "deadman": {
+      "setTx": "68ca794506b4bc37b48c541b079497b575e3545385e4922261f85793986576c2",
+      "notDueSim": "DeadmanNotDue",
+      "heartbeatTx": "7a24a3412958ad5db1c2178f4e29b6ae1f79e8d8f5d3ca6db83ee0c5bd496fc4"
+    },
+    "throwaway": {
+      "vault": "CDAZJWKPTYM7KWZMXKTY3YLH2ZYVHLSULDPOLLH4Z6IXMNDHJPA2B5MB",
+      "createTx": "ed271be10cc610b867f569c97bf551075025dc92f257dfb15bed3b9e842cf706",
+      "depositTx": "90d72a2c6b1e0cfde6672d9b0997db7bfdc7a64f9d0c4a335757de50496db2c5",
+      "setMultisigTx": "a04c4d9423f003f9b5815a0e5e2a4702dc14fc0e554119fcf161e2f1acc0f63f",
+      "ownerOnlyWithdrawFailedTx": "c89400f1510aae8085d461feff46c216926d54053739dbd35f61a44fb163a4e9",
+      "deadmanVault": "CDRW2QBF2DYWGJ4WCAUN6HC2SO2CUXF7ITVDAPHNB6JO6QFZNOKE56J6",
+      "deadmanDepositTx": "dc97ff33e058dbae775d41031fe0172e887f943bbbe286f2ebd5596cab3f99c8",
+      "setDeadmanTx": "5c19e3f9fc720f5f2385116fa2e36e4909647c14350b1332b1cdcd39fe604de9",
+      "triggerDeadmanTx": "4dafeede0fd82f5b5096fd6fcfb0dc6603b999a750ce4453919cb8bdb49bfab7"
+    }
+  },
+  "finalState": {
+    "vaultBalanceStroops": "494900000",
+    "agentAPolicy": "perTx 0.50, daily 5.00, threshold 0.10, category api 2.00/day, USD caps $0.06/tx $5/day via Reflector",
+    "agentBPolicy": "perTx 0.25, daily 1.00, freeze max 2/hour freeze 600s (currently unfrozen)",
+    "subscription": "A -> merchant 0.05/hour active",
+    "deadman": "backup merchant, 30d inactivity"
+  },
+  "provedAt": "2026-12-13T04:21:04.373Z"
+}

@@ -488,6 +488,68 @@ export class LeashClient {
       `withdraw ${formatStroops(stroops)} USDC to ${to}`);
   }
 
+  /** v4 state: subscriptions, escrows, budget links, dead-man,
+   *  multi-sig, oracle, escrow reserve (best-effort per read). */
+  async getV4State() {
+    if (this.stateUrl) {
+      const body = await this._fetchState();
+      return { subscriptions: body.subscriptions ?? [], escrows: body.escrows ?? [],
+        budgetLinks: body.budgetLinks ?? [], deadman: body.deadman ?? null,
+        multisig: body.multisig ?? null, oracle: body.oracle ?? null,
+        freeze: body.freeze ?? {}, escrowReservedStroops: body.escrowReservedStroops ?? "0" };
+    }
+    const read = async (m) => { try { return await this._simulateRead(m); } catch { return null; } };
+    const [subscriptions, escrows, budgetLinks, deadman, multisig, oracle, reserved] =
+      await Promise.all(["get_subscriptions","get_escrows","get_budget_links","get_deadman",
+        "get_multisig","get_oracle","escrow_reserved"].map(read));
+    const safe = (v) => JSON.parse(JSON.stringify(v ?? null, (_k, x) => typeof x === "bigint" ? x.toString() : x));
+    return { subscriptions: safe(subscriptions) ?? [], escrows: safe(escrows) ?? [],
+      budgetLinks: (safe(budgetLinks) ?? []).map(({ code_hash, ...r }) => r),
+      deadman: safe(deadman), multisig: safe(multisig), oracle: safe(oracle),
+      escrowReservedStroops: String(reserved ?? "0") };
+  }
+
+  /** Generic v4 unsigned-tx builder. args: array of
+   *  {addr}|{i128}|{u64}|{u32}|{symbol}|{bool}|{bytesHex}|{void} descriptors. */
+  async buildV4Tx({ source, method, args = [], summary = method }) {
+    const S = await this._sdk();
+    const enc = (a) => {
+      if (a.addr) return S.Address.fromString(assertAddress(a.addr)).toScVal();
+      if (a.i128 != null) return S.nativeToScVal(BigInt(a.i128), { type: "i128" });
+      if (a.u64 != null) return S.nativeToScVal(BigInt(a.u64), { type: "u64" });
+      if (a.u32 != null) return S.nativeToScVal(a.u32, { type: "u32" });
+      if (a.symbol) return S.nativeToScVal(a.symbol, { type: "symbol" });
+      if (a.bool != null) return S.nativeToScVal(Boolean(a.bool), { type: "bool" });
+      if (a.bytesHex) return S.xdr.ScVal.scvBytes(Buffer.from(a.bytesHex, "hex"));
+      if (a.void) return S.xdr.ScVal.scvVoid();
+      throw new Error("buildV4Tx: unknown arg descriptor " + JSON.stringify(a));
+    };
+    return this._buildTx(source, method, args.map(enc), summary);
+  }
+  buildSetFreezeConfigTx({ owner, agent, maxCount, windowSecs, freezeSecs }) {
+    return this.buildV4Tx({ source: owner, method: "set_freeze_config",
+      args: [{ addr: agent }, { u32: maxCount }, { u64: windowSecs }, { u64: freezeSecs }],
+      summary: `auto-freeze ${agent}: max ${maxCount}/${windowSecs}s, freeze ${freezeSecs}s` });
+  }
+  buildSetUsdCapsTx({ owner, agent, perTxUsd, dailyUsd }) {
+    return this.buildV4Tx({ source: owner, method: "set_usd_caps",
+      args: [{ addr: agent }, { i128: parseAmountToStroops(perTxUsd, "Per-tx USD cap") },
+        { i128: parseAmountToStroops(dailyUsd, "Daily USD cap") }],
+      summary: `USD caps ${agent}: $${perTxUsd}/tx, $${dailyUsd}/day` });
+  }
+  buildCreateSubscriptionTx({ owner, agent, merchant, amountUsdc, intervalSecs, firstDue, expiry }) {
+    return this.buildV4Tx({ source: owner, method: "create_subscription",
+      args: [{ addr: agent }, { addr: merchant }, { i128: parseAmountToStroops(amountUsdc, "Subscription amount") },
+        { u64: intervalSecs }, { u64: firstDue }, { u64: expiry }],
+      summary: `subscription ${amountUsdc} USDC every ${intervalSecs}s to ${merchant}` });
+  }
+  buildEscrowHoldTx({ agent, merchant, amountUsdc, releaseAfter, expiry }) {
+    return this.buildV4Tx({ source: agent, method: "escrow_hold",
+      args: [{ addr: agent }, { addr: merchant }, { i128: parseAmountToStroops(amountUsdc, "Escrow amount") },
+        { u64: releaseAfter }, { u64: expiry }],
+      summary: `escrow hold ${amountUsdc} USDC for ${merchant}` });
+  }
+
   /**
    * Prepare a built tx, hand the prepared XDR to your `sign` callback
    * (must return signed XDR), submit, and poll to a final status.

@@ -6,11 +6,12 @@ export const RPC_URL = process.env.SOROBAN_RPC_URL ?? "https://soroban-testnet.s
 export const USDC_CONTRACT =
   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 export const USDC_DECIMALS = 7;
-// Demo vault v3 (deployment.json / deployment-v3.json): approval
-// threshold + owner inbox, office hours UTC, category caps.
-export const DEMO_VAULT = "CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR";
+// Demo vault v4 (deployment.json / deployment-v4.json): v3 rules +
+// auto-freeze, USD oracle caps, multisig, dead-man, subscriptions,
+// escrow, budget links.
+export const DEMO_VAULT = "CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W";
 export const VAULT_WASM_HASH =
-  "dc3dcbc65002d62efd57b57dd4cebcfa92a1da1ec1891c41de2bdcafab80f186";
+  "d54e7b0817f646006e5e2945bb8356aedf5786baed48ffb2dffb3d9bfddad10f";
 // Second-asset vault: same contract family, still v2 wasm — label it.
 export const EURC_VAULT = "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD";
 export const EURC_CONTRACT = "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ";
@@ -127,6 +128,30 @@ export async function getMerchantCategories(vaultId, agents, sourceAddress) {
   return Object.fromEntries(entries);
 }
 
+export async function getV4State(vaultId, agents, sourceAddress) {
+  const read = async (m, args = []) => {
+    try { return jsonSafe(await simulateRead(vaultId, m, args, sourceAddress)); }
+    catch { return null; }
+  };
+  const [subscriptions, escrows, budgetLinks, deadman, multisig, oracle, reserved] =
+    await Promise.all(["get_subscriptions","get_escrows","get_budget_links","get_deadman",
+      "get_multisig","get_oracle","escrow_reserved"].map((m) => read(m)));
+  const freeze = {};
+  await Promise.all(agents.map(async (a) => {
+    const arg = [addrScVal(a.address)];
+    const [cfg, st, usd] = await Promise.all([
+      read("get_freeze_config", arg), read("get_freeze_state", arg), read("get_usd_caps", arg)]);
+    freeze[a.address] = { config: cfg, state: st, usdCaps: usd };
+  }));
+  const strip = (rows) => (rows ?? []).map((r) => {
+    const { code_hash, ...rest } = r ?? {};
+    return { ...rest, amountUsdc: r?.amount != null ? fmtUsdc(r.amount) : undefined };
+  });
+  return { subscriptions: strip(subscriptions), escrows: strip(escrows),
+    budgetLinks: strip(budgetLinks), deadman, multisig, oracle, freeze,
+    escrowReservedStroops: String(reserved ?? "0") };
+}
+
 /** Live multi-agent vault state for dashboards. All values on-chain:
  *  balance, owner, and every registered agent with its own policy
  *  (one get_all_policies call). */
@@ -141,19 +166,21 @@ export async function getVaultState(vaultId, sourceAddress, opts = {}) {
     address,
     policy: policyView(policy),
   }));
-  const [{ pendingApprovals, pendingApprovalsError }, merchantCategories] =
+  const [{ pendingApprovals, pendingApprovalsError }, merchantCategories, v4] =
     await Promise.all([
       getPendingApprovals(vaultId, sourceAddress),
       getMerchantCategories(vaultId, agents, sourceAddress),
+      getV4State(vaultId, agents, sourceAddress),
     ]);
   return {
     network: "stellar:testnet",
     vault: vaultId,
-    vaultVersion: opts.version ?? (vaultId === DEMO_VAULT ? 3 : null),
+    vaultVersion: opts.version ?? (vaultId === DEMO_VAULT ? 4 : null),
     wasmHash: vaultId === DEMO_VAULT ? VAULT_WASM_HASH : null,
     pendingApprovals,
     ...(pendingApprovalsError ? { pendingApprovalsError } : {}),
     merchantCategories,
+    ...v4,
     owner,
     token: USDC_CONTRACT,
     balanceStroops: balance.toString(),

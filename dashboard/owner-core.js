@@ -25,15 +25,23 @@
   var RPC_URL = "https://soroban-testnet.stellar.org";
   // Vault v3 (deployment-v3.json / deployment.json). The EURC vault
   // still runs v2 and is read-only in the dashboard.
-  var DEMO_VAULT = "CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR";
-  var VAULT_WASM_HASH = "dc3dcbc65002d62efd57b57dd4cebcfa92a1da1ec1891c41de2bdcafab80f186";
+  var DEMO_VAULT = "CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W";
+  var VAULT_WASM_HASH = "d54e7b0817f646006e5e2945bb8356aedf5786baed48ffb2dffb3d9bfddad10f";
   var USDC_CONTRACT = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
   var OWNER_ONLY = {
     withdraw: true, set_policy: true, set_policy_v3: true, revoke: true,
     approve_payment: true, reject_payment: true, set_merchant_category: true,
+    set_freeze_config: true, unfreeze: true, set_oracle: true, set_usd_caps: true,
+    set_multisig: true, set_deadman: true, heartbeat: true,
+    create_subscription: true, cancel_subscription: true,
+    escrow_release: true, escrow_refund: true, create_budget_link: true,
   };
   var ACTIONS = ["deposit", "withdraw", "set_policy", "set_policy_v3", "revoke",
-    "create_vault", "approve_payment", "reject_payment", "set_merchant_category"];
+    "create_vault", "approve_payment", "reject_payment", "set_merchant_category",
+    "set_freeze_config", "unfreeze", "set_oracle", "set_usd_caps", "set_multisig",
+    "set_deadman", "heartbeat", "create_subscription", "execute_subscription",
+    "cancel_subscription", "escrow_hold", "escrow_release", "escrow_refund",
+    "create_budget_link", "redeem_budget_link"];
   var ACTION_LABELS = {
     deposit: "Deposit", withdraw: "Withdraw", set_policy: "Set policy",
     set_policy_v3: "Set policy", revoke: "Revoke agent",
@@ -258,6 +266,72 @@
           "or turn office hours off for 24-hour access.");
       out.categoryCaps = parseCategoryCaps(inputs.categoryCaps, out.dailyCapStroops);
     }
+    // ---- v4 ----
+    var posInt = function (raw, label, max) {
+      var n = Number(raw);
+      if (!Number.isInteger(n) || n < 0 || (max && n > max))
+        throw friendlyError(label + " must be a whole number" + (max ? " from 0 to " + max : "") + ".");
+      return n;
+    };
+    if (["set_freeze_config","unfreeze","set_usd_caps","create_subscription","escrow_hold","create_budget_link"].indexOf(action) !== -1)
+      out.agent = assertAddress(inputs.agent, "Agent address");
+    if (action === "set_freeze_config") {
+      out.maxCount = posInt(inputs.maxCount, "Freeze max payments", 1000);
+      out.windowSecs = posInt(inputs.windowSecs, "Freeze window seconds");
+      out.freezeSecs = posInt(inputs.freezeSecs, "Freeze duration seconds");
+      if (out.maxCount > 0 && (!out.windowSecs || !out.freezeSecs))
+        throw friendlyError("Freeze window and duration must be above zero when auto-freeze is on.");
+    }
+    if (action === "set_oracle") {
+      out.oracle = inputs.oracle ? assertContractId(inputs.oracle, "Oracle contract") : null;
+      out.asset = assertCategory(inputs.asset || "USDC", "Oracle asset");
+    }
+    if (action === "set_usd_caps") {
+      out.perTxUsdStroops = parseAmountToStroops(inputs.perTxUsd, "Per-tx USD cap", { allowZero: true });
+      out.dailyUsdStroops = parseAmountToStroops(inputs.dailyUsd, "Daily USD cap", { allowZero: true });
+    }
+    if (action === "set_multisig") {
+      var signers = String(inputs.signers || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+      out.signers = signers.map(function (a, i) { return assertAddress(a, "Co-signer " + (i + 1)); });
+      out.threshold = out.signers.length; // N-of-N co-signers
+    }
+    if (action === "set_deadman") {
+      out.backup = inputs.backup ? assertAddress(inputs.backup, "Backup address") : null;
+      out.inactivitySecs = posInt(inputs.inactivitySecs || 0, "Inactivity seconds");
+      if (out.backup && out.inactivitySecs < 60)
+        throw friendlyError("Dead-man inactivity must be at least 60 seconds.");
+    }
+    if (action === "create_subscription" || action === "escrow_hold" || action === "create_budget_link") {
+      out.merchant = assertAddress(inputs.merchant, "Merchant address");
+      out.amountStroops = parseAmountToStroops(inputs.amount, "Amount");
+    }
+    if (action === "create_subscription") {
+      out.intervalSecs = posInt(inputs.intervalSecs, "Subscription interval seconds");
+      if (out.intervalSecs < 60) throw friendlyError("Subscription interval must be at least 60 seconds.");
+      out.firstDue = Math.floor(Date.now() / 1000);
+      out.expirySecs = out.firstDue + 30 * 86400;
+    }
+    if (action === "escrow_hold") {
+      out.releaseAfter = Math.floor(Date.now() / 1000) + posInt(inputs.releaseAfterSecs || 600, "Release after seconds");
+      out.expirySecs = out.releaseAfter + 3600;
+    }
+    if (["execute_subscription","cancel_subscription","escrow_release","escrow_refund","redeem_budget_link"].indexOf(action) !== -1) {
+      var idRaw = String(inputs.id == null ? "" : inputs.id).trim();
+      if (!/^\d+$/.test(idRaw) || BigInt(idRaw) <= 0n)
+        throw friendlyError("Id must be a positive whole number.");
+      out.id = BigInt(idRaw);
+    }
+    if (action === "create_budget_link") {
+      var hashHex = String(inputs.codeHashHex || "").trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(hashHex))
+        throw friendlyError("Budget link code hash must be 64 hex characters (SHA-256 of the secret code).");
+      out.codeHashHex = hashHex;
+      out.expirySecs = Math.floor(Date.now() / 1000) + posInt(inputs.expirySecs || 3600, "Link expiry seconds");
+    }
+    if (action === "redeem_budget_link") {
+      out.secret = String(inputs.secret || "");
+      if (!out.secret) throw friendlyError("Enter the budget link secret code.");
+    }
     return out;
   }
 
@@ -281,6 +355,19 @@
     if (v.action === "set_merchant_category")
       // Option<Symbol>: None is scvVoid, Some is the symbol itself.
       return [addr(v.merchant), v.category ? symbol(v.category) : S.xdr.ScVal.scvVoid()];
+    var u32 = function (n) { return S.nativeToScVal(n, { type: "u32" }); };
+    if (v.action === "set_freeze_config") return [addr(v.agent), u32(v.maxCount), u64(v.windowSecs), u64(v.freezeSecs)];
+    if (v.action === "unfreeze") return [addr(v.agent)];
+    if (v.action === "set_oracle") return [v.oracle ? addr(v.oracle) : S.xdr.ScVal.scvVoid(), symbol(v.asset)];
+    if (v.action === "set_usd_caps") return [addr(v.agent), i128(v.perTxUsdStroops), i128(v.dailyUsdStroops)];
+    if (v.action === "set_multisig") return [S.xdr.ScVal.scvVec(v.signers.map(addr)), u32(v.threshold)];
+    if (v.action === "set_deadman") return [v.backup ? addr(v.backup) : S.xdr.ScVal.scvVoid(), u64(v.inactivitySecs)];
+    if (v.action === "heartbeat") return [];
+    if (v.action === "create_subscription") return [addr(v.agent), addr(v.merchant), i128(v.amountStroops), u64(v.intervalSecs), u64(v.firstDue), u64(v.expirySecs)];
+    if (v.action === "execute_subscription" || v.action === "cancel_subscription" || v.action === "escrow_release" || v.action === "escrow_refund") return [u64(v.id)];
+    if (v.action === "escrow_hold") return [addr(v.agent), addr(v.merchant), i128(v.amountStroops), u64(v.releaseAfter), u64(v.expirySecs)];
+    if (v.action === "create_budget_link") return [addr(v.agent), addr(v.merchant), i128(v.amountStroops), u64(v.expirySecs), S.xdr.ScVal.scvBytes(hexToBytes(v.codeHashHex))];
+    if (v.action === "redeem_budget_link") return [u64(v.id), S.xdr.ScVal.scvBytes(new TextEncoder().encode(v.secret))];
     if (v.action === "set_policy_v3") {
       return [
         addr(v.agent),
@@ -337,6 +424,16 @@
     19: "That pending payment was already approved, rejected, cancelled, or expired.",
     20: "That pending payment expired before approval. Ask the agent to request it again.",
     22: "Too many pending approval requests. Approve or reject some first.",
+    24: "This agent is auto-frozen by its velocity rule. The owner can unfreeze it in the console.",
+    25: "This payment exceeds the agent's USD cap at the current oracle price.",
+    26: "The price oracle data is stale, so USD-capped payments are paused (fail-closed).",
+    27: "The price oracle is unavailable, so USD-capped payments are paused (fail-closed).",
+    28: "The dead-man switch is not due yet — the owner heartbeat is still fresh.",
+    31: "That subscription is not due yet.",
+    34: "That escrow is no longer held (already released or refunded).",
+    37: "That budget link was already redeemed. Links work once only.",
+    38: "That budget link has expired.",
+    39: "That budget link code is wrong.",
   };
 
   function mapChainError(action, err) {

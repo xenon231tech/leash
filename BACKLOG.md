@@ -22,7 +22,7 @@ Video demo + DoraHacks submission deferred by user until development done.
 10. Passkey owner signup + sponsored fees (if feasible)
 11. Mainnet readiness checklist/config (no mainnet deploy without user)
 
-## Phase 8 queue (round 3)
+## Phase 8 queue (round 3) — DONE 13 Dec 2026, see PHASE8-REPORT.md
 1. Auto-freeze on spend anomaly
 2. USD-denominated caps via price oracle
 3. Multi-sig owner

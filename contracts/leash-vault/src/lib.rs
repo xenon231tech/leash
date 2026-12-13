@@ -48,8 +48,8 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Env,
-    Symbol, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Bytes,
+    BytesN, Env, IntoVal, Symbol, Vec,
 };
 
 /// Owner funded the vault. Wire format: topics ("deposit", from), data = amount.
@@ -201,6 +201,45 @@ pub struct MerchantCategorySet {
     pub category: Option<Symbol>,
 }
 
+
+/// v4: agent auto-frozen by velocity anomaly rule.
+#[contractevent(topics = ["freeze"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AgentFrozen { #[topic] pub agent: Address, pub frozen_until: u64, pub window_count: u32 }
+#[contractevent(topics = ["unfreeze"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AgentUnfrozen { #[topic] pub agent: Address }
+#[contractevent(topics = ["multisig"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MultisigSet { pub signer_count: u32, pub threshold: u32 }
+#[contractevent(topics = ["deadman"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DeadmanSet { pub backup: Option<Address>, pub inactivity_secs: u64 }
+#[contractevent(topics = ["deadman_trig"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DeadmanTriggered { pub backup: Address, pub amount: i128 }
+#[contractevent(topics = ["sub_created"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SubscriptionCreated { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128, pub interval_secs: u64 }
+#[contractevent(topics = ["sub_paid"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SubscriptionPaid { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128, pub next_due: u64 }
+#[contractevent(topics = ["escrow_hold"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EscrowHeld { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128, pub release_after: u64 }
+#[contractevent(topics = ["escrow_rel"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EscrowReleased { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128 }
+#[contractevent(topics = ["escrow_ref"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EscrowRefunded { #[topic] pub agent: Address, pub id: u64, pub amount: i128 }
+#[contractevent(topics = ["link_created"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BudgetLinkCreated { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128, pub expiry: u64 }
+#[contractevent(topics = ["link_redeemed"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BudgetLinkRedeemed { #[topic] pub agent: Address, #[topic] pub merchant: Address, pub id: u64, pub amount: i128 }
+
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -243,6 +282,12 @@ pub enum Error {
     /// Malformed request (TTL out of bounds, cancelling another
     /// agent's request, ...).
     InvalidRequest = 23,
+    Frozen = 24, UsdCapExceeded = 25, OracleStale = 26, OracleUnavailable = 27,
+    DeadmanNotDue = 28, DeadmanNotSet = 29, SubscriptionNotFound = 30,
+    SubscriptionNotDue = 31, SubscriptionInactive = 32, EscrowNotFound = 33,
+    EscrowNotHeld = 34, EscrowNotReleasable = 35, BudgetLinkNotFound = 36,
+    BudgetLinkRedeemed = 37, BudgetLinkExpired = 38, InvalidCode = 39,
+    InvalidConfig = 40,
 }
 
 /// One per-category daily budget inside an agent policy.
@@ -323,6 +368,33 @@ pub struct CategorySpend {
     pub day_bucket: u64,
 }
 
+
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FreezeConfig { pub max_count: u32, pub window_secs: u64, pub freeze_secs: u64 }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FreezeState { pub window_start: u64, pub window_count: u32, pub frozen_until: u64 }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UsdCaps { pub per_tx_usd: i128, pub daily_usd: i128 }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OracleConfig { pub oracle: Option<Address>, pub asset: Symbol }
+/// SEP-40 oracle asset / price shapes.
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OracleAsset { Stellar(Address), Other(Symbol) }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PriceData { pub price: i128, pub timestamp: u64 }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MultisigConfig { pub signers: Vec<Address>, pub threshold: u32 }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DeadmanConfig { pub backup: Option<Address>, pub inactivity_secs: u64, pub last_heartbeat: u64 }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Subscription { pub id: u64, pub agent: Address, pub merchant: Address, pub amount: i128, pub interval_secs: u64, pub next_due: u64, pub expiry: u64, pub active: bool }
+#[contracttype] #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EscrowStatus { Held, Released, Refunded }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Escrow { pub id: u64, pub agent: Address, pub merchant: Address, pub amount: i128, pub release_after: u64, pub expiry: u64, pub status: EscrowStatus }
+#[contracttype] #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BudgetLink { pub id: u64, pub agent: Address, pub merchant: Address, pub amount: i128, pub expiry: u64, pub code_hash: BytesN<32>, pub redeemed: bool }
+
 #[contracttype]
 #[derive(Clone)]
 enum DataKey {
@@ -342,6 +414,11 @@ enum DataKey {
     /// Ids of requests still in `Pending` status (bounded).
     PendingIds,
     Pending(u64),
+    FreezeConfig(Address), FreezeState(Address), UsdCaps(Address),
+    OracleConfig, Multisig, Deadman, EscrowReserved,
+    NextSubId, SubIds, Subscription(u64),
+    NextEscrowId, EscrowIds, Escrow(u64),
+    NextLinkId, LinkIds, BudgetLink(u64),
 }
 
 const DAY_SECS: u64 = 86_400;
@@ -403,6 +480,15 @@ impl LeashVault {
     pub fn balance(env: Env) -> i128 {
         let token_id = Self::token(env.clone());
         token::Client::new(&env, &token_id).balance(&env.current_contract_address())
+    }
+
+    /// Funds reserved by held escrows (not spendable/withdrawable).
+    pub fn escrow_reserved(env: Env) -> i128 {
+        env.storage().instance().get(&DataKey::EscrowReserved).unwrap_or(0)
+    }
+    /// Balance minus escrow reservations.
+    pub fn available_balance(env: Env) -> i128 {
+        Self::balance(env.clone()) - Self::escrow_reserved(env)
     }
 
     /// Owner funds the vault. Pulls `amount` from `from` (must authorize).
@@ -507,7 +593,7 @@ impl LeashVault {
         merchant: Address,
         category: Option<Symbol>,
     ) -> Result<(), Error> {
-        Self::owner(env.clone()).require_auth();
+        Self::require_owner_auth(&env);
         Self::bump_instance(&env);
         let key = DataKey::MerchantCategory(merchant.clone());
         match &category {
@@ -534,7 +620,7 @@ impl LeashVault {
     /// normally. The agent's pending requests stay pending but can no
     /// longer be approved unless the agent is reinstated first.
     pub fn revoke(env: Env, agent: Address) -> Result<(), Error> {
-        Self::owner(env.clone()).require_auth();
+        Self::require_owner_auth(&env);
         Self::bump_instance(&env);
         let key = DataKey::Policy(agent.clone());
         let mut policy: Policy = env
@@ -602,14 +688,22 @@ impl LeashVault {
         }
         let mut policy = Self::load_policy(&env, &agent)?;
         let now = env.ledger().timestamp();
+        Self::check_frozen(&env, &agent, now)?;
         Self::check_common(&policy, &merchant, amount, now)?;
         Self::check_office_hours(&policy, now)?;
         if policy.approval_threshold > 0 && amount > policy.approval_threshold {
             return Err(Error::ApprovalRequired);
         }
         let category = Self::check_caps(&env, &agent, &policy, &merchant, amount, now)?;
-        if amount > Self::balance(env.clone()) {
+        Self::check_usd_caps(&env, &agent, &policy, amount, now)?;
+        if amount > Self::available_balance(env.clone()) {
             return Err(Error::InsufficientBalance);
+        }
+        // Velocity anomaly gate: exceeding max payments/window freezes
+        // the agent. This call succeeds (so the freeze persists) but
+        // no funds move and no pay event is emitted.
+        if Self::velocity_gate(&env, &agent, now) {
+            return Ok(());
         }
         Self::execute(&env, &agent, &merchant, amount, &mut policy, category, now);
         Ok(())
@@ -705,7 +799,7 @@ impl LeashVault {
     /// If any check fails the request stays pending, so the owner can
     /// fix the policy/top up and retry, or reject it.
     pub fn approve_payment(env: Env, id: u64) -> Result<(), Error> {
-        Self::owner(env.clone()).require_auth();
+        Self::require_owner_auth(&env);
         let mut pending = Self::load_pending(&env, id)?;
         let now = env.ledger().timestamp();
         if now >= pending.expires_at {
@@ -722,7 +816,9 @@ impl LeashVault {
             pending.amount,
             now,
         )?;
-        if pending.amount > Self::balance(env.clone()) {
+        Self::check_frozen(&env, &pending.agent, now)?;
+        Self::check_usd_caps(&env, &pending.agent, &policy, pending.amount, now)?;
+        if pending.amount > Self::available_balance(env.clone()) {
             return Err(Error::InsufficientBalance);
         }
         Self::execute(
@@ -751,7 +847,7 @@ impl LeashVault {
     /// counted. Allowed even after the TTL has passed (the owner's
     /// decision wins over expiry bookkeeping).
     pub fn reject_payment(env: Env, id: u64) -> Result<(), Error> {
-        Self::owner(env.clone()).require_auth();
+        Self::require_owner_auth(&env);
         let mut pending = Self::load_pending(&env, id)?;
         pending.status = PendingStatus::Rejected;
         Self::store_pending(&env, &pending);
@@ -825,13 +921,258 @@ impl LeashVault {
         out
     }
 
+    // ================= v4 =================
+    /// Owner sets velocity auto-freeze rule for an agent (max_count 0 disables).
+    pub fn set_freeze_config(env: Env, agent: Address, max_count: u32, window_secs: u64, freeze_secs: u64) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        if max_count > 0 && (window_secs == 0 || freeze_secs == 0) { return Err(Error::InvalidConfig); }
+        let key = DataKey::FreezeConfig(agent);
+        env.storage().persistent().set(&key, &FreezeConfig { max_count, window_secs, freeze_secs });
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        Ok(())
+    }
+    pub fn get_freeze_config(env: Env, agent: Address) -> Option<FreezeConfig> {
+        env.storage().persistent().get(&DataKey::FreezeConfig(agent))
+    }
+    pub fn get_freeze_state(env: Env, agent: Address) -> Option<FreezeState> {
+        env.storage().persistent().get(&DataKey::FreezeState(agent))
+    }
+    pub fn unfreeze(env: Env, agent: Address) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        let key = DataKey::FreezeState(agent.clone());
+        env.storage().persistent().set(&key, &FreezeState { window_start: env.ledger().timestamp(), window_count: 0, frozen_until: 0 });
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        AgentUnfrozen { agent }.publish(&env);
+        Ok(())
+    }
+    /// Owner sets SEP-40 oracle (None disables USD caps) + asset symbol (e.g. USDC).
+    pub fn set_oracle(env: Env, oracle: Option<Address>, asset: Symbol) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        env.storage().instance().set(&DataKey::OracleConfig, &OracleConfig { oracle, asset });
+        Ok(())
+    }
+    pub fn get_oracle(env: Env) -> Option<OracleConfig> { env.storage().instance().get(&DataKey::OracleConfig) }
+    /// Per-agent USD caps, 7-decimal USD (0 = that cap disabled).
+    pub fn set_usd_caps(env: Env, agent: Address, per_tx_usd: i128, daily_usd: i128) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        if per_tx_usd < 0 || daily_usd < 0 || (per_tx_usd > 0 && daily_usd > 0 && per_tx_usd > daily_usd) { return Err(Error::InvalidConfig); }
+        let key = DataKey::UsdCaps(agent);
+        env.storage().persistent().set(&key, &UsdCaps { per_tx_usd, daily_usd });
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        Ok(())
+    }
+    pub fn get_usd_caps(env: Env, agent: Address) -> Option<UsdCaps> {
+        env.storage().persistent().get(&DataKey::UsdCaps(agent))
+    }
+    /// Co-signer multi-sig: owner plus ALL listed co-signers must
+    /// authorize sensitive owner actions (N-of-N; threshold must equal
+    /// signer count). Empty signers + threshold 0 disables.
+    pub fn set_multisig(env: Env, signers: Vec<Address>, threshold: u32) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        if threshold != signers.len() || signers.len() > 8 { return Err(Error::InvalidConfig); }
+        let owner = Self::owner(env.clone());
+        for s in signers.iter() { if s == owner { return Err(Error::InvalidConfig); } }
+        let count = signers.len();
+        env.storage().instance().set(&DataKey::Multisig, &MultisigConfig { signers, threshold });
+        MultisigSet { signer_count: count, threshold }.publish(&env);
+        Ok(())
+    }
+    pub fn get_multisig(env: Env) -> Option<MultisigConfig> { env.storage().instance().get(&DataKey::Multisig) }
+    /// Dead-man switch: if owner heartbeat lapses, anyone can send the
+    /// full vault balance to backup. Owner actions refresh heartbeat.
+    pub fn set_deadman(env: Env, backup: Option<Address>, inactivity_secs: u64) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        if backup.is_some() && inactivity_secs < 60 { return Err(Error::InvalidConfig); }
+        let now = env.ledger().timestamp();
+        env.storage().instance().set(&DataKey::Deadman, &DeadmanConfig { backup: backup.clone(), inactivity_secs, last_heartbeat: now });
+        DeadmanSet { backup, inactivity_secs }.publish(&env);
+        Ok(())
+    }
+    pub fn get_deadman(env: Env) -> Option<DeadmanConfig> { env.storage().instance().get(&DataKey::Deadman) }
+    pub fn heartbeat(env: Env) -> Result<(), Error> { Self::require_owner_auth(&env); Ok(()) }
+    pub fn trigger_deadman(env: Env) -> Result<(), Error> {
+        let cfg: DeadmanConfig = env.storage().instance().get(&DataKey::Deadman).ok_or(Error::DeadmanNotSet)?;
+        let backup = cfg.backup.clone().ok_or(Error::DeadmanNotSet)?;
+        let now = env.ledger().timestamp();
+        if now < cfg.last_heartbeat + cfg.inactivity_secs { return Err(Error::DeadmanNotDue); }
+        let amount = Self::balance(env.clone());
+        env.storage().instance().set(&DataKey::EscrowReserved, &0i128);
+        env.storage().instance().set(&DataKey::Deadman, &DeadmanConfig { backup: None, inactivity_secs: cfg.inactivity_secs, last_heartbeat: now });
+        if amount > 0 {
+            let token_id = Self::token(env.clone());
+            token::Client::new(&env, &token_id).transfer(&env.current_contract_address(), &backup, &amount);
+        }
+        DeadmanTriggered { backup, amount }.publish(&env);
+        Ok(())
+    }
+    /// Owner creates a recurring subscription; execution still obeys
+    /// the agent policy (caps/hours/freeze/USD/allowlist).
+    pub fn create_subscription(env: Env, agent: Address, merchant: Address, amount: i128, interval_secs: u64, first_due: u64, expiry: u64) -> Result<u64, Error> {
+        Self::require_owner_auth(&env);
+        if amount <= 0 || interval_secs < 60 || expiry <= first_due { return Err(Error::InvalidConfig); }
+        let id: u64 = env.storage().instance().get(&DataKey::NextSubId).unwrap_or(1);
+        let sub = Subscription { id, agent: agent.clone(), merchant: merchant.clone(), amount, interval_secs, next_due: first_due, expiry, active: true };
+        let key = DataKey::Subscription(id);
+        env.storage().persistent().set(&key, &sub);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage().instance().set(&DataKey::NextSubId, &(id + 1));
+        let mut ids: Vec<u64> = env.storage().instance().get(&DataKey::SubIds).unwrap_or_else(|| Vec::new(&env));
+        ids.push_back(id); env.storage().instance().set(&DataKey::SubIds, &ids);
+        SubscriptionCreated { agent, merchant, id, amount, interval_secs }.publish(&env);
+        Ok(id)
+    }
+    pub fn get_subscription(env: Env, id: u64) -> Option<Subscription> { env.storage().persistent().get(&DataKey::Subscription(id)) }
+    pub fn get_subscriptions(env: Env) -> Vec<Subscription> {
+        let mut out = Vec::new(&env);
+        let ids: Vec<u64> = env.storage().instance().get(&DataKey::SubIds).unwrap_or_else(|| Vec::new(&env));
+        for id in ids.iter() { if let Some(s) = Self::get_subscription(env.clone(), id) { out.push_back(s); } }
+        out
+    }
+    pub fn cancel_subscription(env: Env, id: u64) -> Result<(), Error> {
+        Self::require_owner_auth(&env);
+        let mut sub = Self::get_subscription(env.clone(), id).ok_or(Error::SubscriptionNotFound)?;
+        sub.active = false;
+        let key = DataKey::Subscription(id);
+        env.storage().persistent().set(&key, &sub);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        Ok(())
+    }
+    /// Anyone executes a due subscription (keeper-friendly).
+    pub fn execute_subscription(env: Env, id: u64) -> Result<(), Error> {
+        let mut sub = Self::get_subscription(env.clone(), id).ok_or(Error::SubscriptionNotFound)?;
+        if !sub.active { return Err(Error::SubscriptionInactive); }
+        let now = env.ledger().timestamp();
+        if now < sub.next_due { return Err(Error::SubscriptionNotDue); }
+        if now >= sub.expiry { return Err(Error::Expired); }
+        Self::check_frozen(&env, &sub.agent, now)?;
+        let mut policy = Self::load_policy(&env, &sub.agent)?;
+        Self::check_common(&policy, &sub.merchant, sub.amount, now)?;
+        Self::check_office_hours(&policy, now)?;
+        let category = Self::check_caps(&env, &sub.agent, &policy, &sub.merchant, sub.amount, now)?;
+        Self::check_usd_caps(&env, &sub.agent, &policy, sub.amount, now)?;
+        if sub.amount > Self::available_balance(env.clone()) { return Err(Error::InsufficientBalance); }
+        Self::execute(&env, &sub.agent.clone(), &sub.merchant.clone(), sub.amount, &mut policy, category, now);
+        while sub.next_due <= now { sub.next_due += sub.interval_secs; }
+        let key = DataKey::Subscription(id);
+        env.storage().persistent().set(&key, &sub);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        SubscriptionPaid { agent: sub.agent, merchant: sub.merchant, id, amount: sub.amount, next_due: sub.next_due }.publish(&env);
+        Ok(())
+    }
+    /// Agent holds funds in escrow: budgets counted now, funds reserved
+    /// in vault until release (to merchant) or refund (back to pool).
+    pub fn escrow_hold(env: Env, agent: Address, merchant: Address, amount: i128, release_after: u64, expiry: u64) -> Result<u64, Error> {
+        agent.require_auth();
+        if amount <= 0 || expiry <= release_after { return Err(Error::InvalidConfig); }
+        let now = env.ledger().timestamp();
+        Self::check_frozen(&env, &agent, now)?;
+        let mut policy = Self::load_policy(&env, &agent)?;
+        Self::check_common(&policy, &merchant, amount, now)?;
+        Self::check_office_hours(&policy, now)?;
+        let category = Self::check_caps(&env, &agent, &policy, &merchant, amount, now)?;
+        Self::check_usd_caps(&env, &agent, &policy, amount, now)?;
+        if amount > Self::available_balance(env.clone()) { return Err(Error::InsufficientBalance); }
+        Self::count_spend(&env, &agent, amount, &mut policy, category, now);
+        env.storage().instance().set(&DataKey::EscrowReserved, &(Self::escrow_reserved(env.clone()) + amount));
+        let id: u64 = env.storage().instance().get(&DataKey::NextEscrowId).unwrap_or(1);
+        let esc = Escrow { id, agent: agent.clone(), merchant: merchant.clone(), amount, release_after, expiry, status: EscrowStatus::Held };
+        let key = DataKey::Escrow(id);
+        env.storage().persistent().set(&key, &esc);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage().instance().set(&DataKey::NextEscrowId, &(id + 1));
+        let mut ids: Vec<u64> = env.storage().instance().get(&DataKey::EscrowIds).unwrap_or_else(|| Vec::new(&env));
+        ids.push_back(id); env.storage().instance().set(&DataKey::EscrowIds, &ids);
+        EscrowHeld { agent, merchant, id, amount, release_after }.publish(&env);
+        Ok(id)
+    }
+    pub fn get_escrow(env: Env, id: u64) -> Option<Escrow> { env.storage().persistent().get(&DataKey::Escrow(id)) }
+    pub fn get_escrows(env: Env) -> Vec<Escrow> {
+        let mut out = Vec::new(&env);
+        let ids: Vec<u64> = env.storage().instance().get(&DataKey::EscrowIds).unwrap_or_else(|| Vec::new(&env));
+        for id in ids.iter() { if let Some(e) = Self::get_escrow(env.clone(), id) { out.push_back(e); } }
+        out
+    }
+    /// Owner releases anytime; anyone after release_after.
+    pub fn escrow_release(env: Env, id: u64) -> Result<(), Error> {
+        let mut esc = Self::get_escrow(env.clone(), id).ok_or(Error::EscrowNotFound)?;
+        if esc.status != EscrowStatus::Held { return Err(Error::EscrowNotHeld); }
+        if env.ledger().timestamp() < esc.release_after { Self::require_owner_auth(&env); }
+        esc.status = EscrowStatus::Released;
+        let key = DataKey::Escrow(id);
+        env.storage().persistent().set(&key, &esc);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage().instance().set(&DataKey::EscrowReserved, &(Self::escrow_reserved(env.clone()) - esc.amount));
+        let token_id = Self::token(env.clone());
+        token::Client::new(&env, &token_id).transfer(&env.current_contract_address(), &esc.merchant, &esc.amount);
+        Pay { agent: esc.agent.clone(), merchant: esc.merchant.clone(), amount: esc.amount }.publish(&env);
+        EscrowReleased { agent: esc.agent, merchant: esc.merchant, id, amount: esc.amount }.publish(&env);
+        Ok(())
+    }
+    /// Owner refunds anytime; anyone after expiry. Funds stay in vault.
+    pub fn escrow_refund(env: Env, id: u64) -> Result<(), Error> {
+        let mut esc = Self::get_escrow(env.clone(), id).ok_or(Error::EscrowNotFound)?;
+        if esc.status != EscrowStatus::Held { return Err(Error::EscrowNotHeld); }
+        if env.ledger().timestamp() < esc.expiry { Self::require_owner_auth(&env); }
+        esc.status = EscrowStatus::Refunded;
+        let key = DataKey::Escrow(id);
+        env.storage().persistent().set(&key, &esc);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage().instance().set(&DataKey::EscrowReserved, &(Self::escrow_reserved(env.clone()) - esc.amount));
+        EscrowRefunded { agent: esc.agent, id, amount: esc.amount }.publish(&env);
+        Ok(())
+    }
+    /// Owner creates a one-time budget link: fixed amount to a merchant,
+    /// redeemable once by whoever holds the secret code (hash stored).
+    pub fn create_budget_link(env: Env, agent: Address, merchant: Address, amount: i128, expiry: u64, code_hash: BytesN<32>) -> Result<u64, Error> {
+        Self::require_owner_auth(&env);
+        if amount <= 0 || expiry <= env.ledger().timestamp() { return Err(Error::InvalidConfig); }
+        let id: u64 = env.storage().instance().get(&DataKey::NextLinkId).unwrap_or(1);
+        let link = BudgetLink { id, agent: agent.clone(), merchant: merchant.clone(), amount, expiry, code_hash, redeemed: false };
+        let key = DataKey::BudgetLink(id);
+        env.storage().persistent().set(&key, &link);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage().instance().set(&DataKey::NextLinkId, &(id + 1));
+        let mut ids: Vec<u64> = env.storage().instance().get(&DataKey::LinkIds).unwrap_or_else(|| Vec::new(&env));
+        ids.push_back(id); env.storage().instance().set(&DataKey::LinkIds, &ids);
+        BudgetLinkCreated { agent, merchant, id, amount, expiry }.publish(&env);
+        Ok(id)
+    }
+    pub fn get_budget_link(env: Env, id: u64) -> Option<BudgetLink> { env.storage().persistent().get(&DataKey::BudgetLink(id)) }
+    pub fn get_budget_links(env: Env) -> Vec<BudgetLink> {
+        let mut out = Vec::new(&env);
+        let ids: Vec<u64> = env.storage().instance().get(&DataKey::LinkIds).unwrap_or_else(|| Vec::new(&env));
+        for id in ids.iter() { if let Some(l) = Self::get_budget_link(env.clone(), id) { out.push_back(l); } }
+        out
+    }
+    pub fn redeem_budget_link(env: Env, id: u64, secret: Bytes) -> Result<(), Error> {
+        let mut link = Self::get_budget_link(env.clone(), id).ok_or(Error::BudgetLinkNotFound)?;
+        if link.redeemed { return Err(Error::BudgetLinkRedeemed); }
+        let now = env.ledger().timestamp();
+        if now >= link.expiry { return Err(Error::BudgetLinkExpired); }
+        if env.crypto().sha256(&secret).to_bytes() != link.code_hash { return Err(Error::InvalidCode); }
+        Self::check_frozen(&env, &link.agent, now)?;
+        let mut policy = Self::load_policy(&env, &link.agent)?;
+        Self::check_common(&policy, &link.merchant, link.amount, now)?;
+        Self::check_office_hours(&policy, now)?;
+        let category = Self::check_caps(&env, &link.agent, &policy, &link.merchant, link.amount, now)?;
+        Self::check_usd_caps(&env, &link.agent, &policy, link.amount, now)?;
+        if link.amount > Self::available_balance(env.clone()) { return Err(Error::InsufficientBalance); }
+        link.redeemed = true;
+        let key = DataKey::BudgetLink(id);
+        env.storage().persistent().set(&key, &link);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        Self::execute(&env, &link.agent.clone(), &link.merchant.clone(), link.amount, &mut policy, category, now);
+        BudgetLinkRedeemed { agent: link.agent, merchant: link.merchant, id, amount: link.amount }.publish(&env);
+        Ok(())
+    }
+
     /// Owner withdraws vault funds (e.g. to close the allowance).
     pub fn withdraw(env: Env, to: Address, amount: i128) -> Result<(), Error> {
-        Self::owner(env.clone()).require_auth();
+        Self::require_owner_auth(&env);
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
-        if amount > Self::balance(env.clone()) {
+        if amount > Self::available_balance(env.clone()) {
             return Err(Error::InsufficientBalance);
         }
         Self::bump_instance(&env);
@@ -868,7 +1209,7 @@ impl LeashVault {
         category_caps: Vec<CategoryCap>,
         emit_extras: bool,
     ) -> Result<(), Error> {
-        Self::owner(env.clone()).require_auth();
+        Self::require_owner_auth(&env);
         if per_tx_cap <= 0 || daily_cap <= 0 || per_tx_cap > daily_cap {
             return Err(Error::InvalidPolicy);
         }
@@ -1084,6 +1425,30 @@ impl LeashVault {
         category: Option<Symbol>,
         now: u64,
     ) {
+        Self::count_spend(env, agent, amount, policy, category, now);
+        let token_id = Self::token(env.clone());
+        token::Client::new(env, &token_id).transfer(
+            &env.current_contract_address(),
+            merchant,
+            &amount,
+        );
+        Pay {
+            agent: agent.clone(),
+            merchant: merchant.clone(),
+            amount,
+        }
+        .publish(env);
+    }
+
+    fn count_spend(
+        env: &Env,
+        agent: &Address,
+        amount: i128,
+        policy: &mut Policy,
+        category: Option<Symbol>,
+        now: u64,
+    ) {
+        Self::record_velocity(env, agent, now);
         let today = now / DAY_SECS;
         if policy.day_bucket != today {
             policy.day_bucket = today;
@@ -1111,19 +1476,96 @@ impl LeashVault {
                 .extend_ttl(&spend_key, TTL_THRESHOLD, TTL_EXTEND_TO);
         }
         Self::bump_instance(env);
+    }
 
-        let token_id = Self::token(env.clone());
-        token::Client::new(env, &token_id).transfer(
-            &env.current_contract_address(),
-            merchant,
-            &amount,
-        );
-        Pay {
-            agent: agent.clone(),
-            merchant: merchant.clone(),
-            amount,
+
+    fn require_owner_auth(env: &Env) {
+        Self::owner(env.clone()).require_auth();
+        if let Some(ms) = env.storage().instance().get::<_, MultisigConfig>(&DataKey::Multisig) {
+            for signer in ms.signers.iter() { signer.require_auth(); }
         }
-        .publish(env);
+        // Owner activity refreshes the dead-man heartbeat.
+        if let Some(mut dm) = env.storage().instance().get::<_, DeadmanConfig>(&DataKey::Deadman) {
+            if dm.backup.is_some() {
+                dm.last_heartbeat = env.ledger().timestamp();
+                env.storage().instance().set(&DataKey::Deadman, &dm);
+            }
+        }
+        Self::bump_instance(env);
+    }
+    fn check_frozen(env: &Env, agent: &Address, now: u64) -> Result<(), Error> {
+        if let Some(st) = env.storage().persistent().get::<_, FreezeState>(&DataKey::FreezeState(agent.clone())) {
+            if st.frozen_until > now { return Err(Error::Frozen); }
+        }
+        Ok(())
+    }
+    /// Returns true when this payment trips the velocity rule: agent
+    /// is frozen and caller must NOT move funds (call still succeeds
+    /// so the freeze state persists on-chain).
+    fn velocity_gate(env: &Env, agent: &Address, now: u64) -> bool {
+        let cfg = match env.storage().persistent().get::<_, FreezeConfig>(&DataKey::FreezeConfig(agent.clone())) {
+            Some(c) if c.max_count > 0 => c,
+            _ => return false,
+        };
+        let key = DataKey::FreezeState(agent.clone());
+        let mut st: FreezeState = env.storage().persistent().get(&key)
+            .unwrap_or(FreezeState { window_start: now, window_count: 0, frozen_until: 0 });
+        if now >= st.window_start + cfg.window_secs {
+            st.window_start = now; st.window_count = 0;
+        }
+        if st.window_count >= cfg.max_count {
+            st.frozen_until = now + cfg.freeze_secs;
+            env.storage().persistent().set(&key, &st);
+            env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+            AgentFrozen { agent: agent.clone(), frozen_until: st.frozen_until, window_count: st.window_count }.publish(env);
+            return true;
+        }
+        false
+    }
+    fn record_velocity(env: &Env, agent: &Address, now: u64) {
+        let cfg = match env.storage().persistent().get::<_, FreezeConfig>(&DataKey::FreezeConfig(agent.clone())) {
+            Some(c) if c.max_count > 0 => c,
+            _ => return,
+        };
+        let key = DataKey::FreezeState(agent.clone());
+        let mut st: FreezeState = env.storage().persistent().get(&key)
+            .unwrap_or(FreezeState { window_start: now, window_count: 0, frozen_until: 0 });
+        if now >= st.window_start + cfg.window_secs { st.window_start = now; st.window_count = 0; }
+        st.window_count += 1;
+        env.storage().persistent().set(&key, &st);
+        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    }
+    /// USD-denominated caps via SEP-40 oracle. Disabled unless both
+    /// oracle and per-agent caps are set. Daily USD spend is valued at
+    /// the current price (documented approximation). Fail-closed on
+    /// missing/stale price.
+    fn check_usd_caps(env: &Env, agent: &Address, policy: &Policy, amount: i128, now: u64) -> Result<(), Error> {
+        let caps = match env.storage().persistent().get::<_, UsdCaps>(&DataKey::UsdCaps(agent.clone())) {
+            Some(c) if c.per_tx_usd > 0 || c.daily_usd > 0 => c,
+            _ => return Ok(()),
+        };
+        let cfg = env.storage().instance().get::<_, OracleConfig>(&DataKey::OracleConfig)
+            .ok_or(Error::OracleUnavailable)?;
+        let oracle = cfg.oracle.ok_or(Error::OracleUnavailable)?;
+        let price_data: Option<PriceData> = env.invoke_contract(
+            &oracle, &Symbol::new(env, "lastprice"),
+            soroban_sdk::vec![env, OracleAsset::Other(cfg.asset).into_val(env)],
+        );
+        let pd = price_data.ok_or(Error::OracleUnavailable)?;
+        if pd.price <= 0 { return Err(Error::OracleUnavailable); }
+        if now > pd.timestamp + 1_800 { return Err(Error::OracleStale); }
+        let decimals: u32 = env.invoke_contract(&oracle, &Symbol::new(env, "decimals"), soroban_sdk::vec![env]);
+        let scale = 10i128.checked_pow(decimals).ok_or(Error::OracleUnavailable)?;
+        // token amount is 7-decimal; USD value scaled to 7 decimals.
+        let usd = amount.checked_mul(pd.price).ok_or(Error::UsdCapExceeded)? / scale;
+        if caps.per_tx_usd > 0 && usd > caps.per_tx_usd { return Err(Error::UsdCapExceeded); }
+        if caps.daily_usd > 0 {
+            let today = now / DAY_SECS;
+            let spent = if policy.day_bucket == today { policy.spent_today } else { 0 };
+            let spent_usd = spent.checked_mul(pd.price).ok_or(Error::UsdCapExceeded)? / scale;
+            if spent_usd + usd > caps.daily_usd { return Err(Error::UsdCapExceeded); }
+        }
+        Ok(())
     }
 
     fn pending_ids(env: &Env) -> Vec<u64> {

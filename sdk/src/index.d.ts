@@ -95,6 +95,13 @@ export declare class LeashClient {
   buildRevokeTx(input: { owner: string; agent: string }): Promise<BuiltTx>;
   buildDepositTx(input: { from: string; amountUsdc: string }): Promise<BuiltTx>;
   buildWithdrawTx(input: { owner: string; to: string; amountUsdc: string }): Promise<BuiltTx>;
+  // vault v4 (phase 8)
+  getV4State(): Promise<Record<string, unknown>>;
+  buildV4Tx(method: string, input: { source: string; args: { type: string; value: unknown }[] }): Promise<BuiltTx>;
+  buildSetFreezeConfigTx(input: { owner: string; agent: string; maxCount: number; windowSecs: number; freezeSecs: number }): Promise<BuiltTx>;
+  buildSetUsdCapsTx(input: { owner: string; agent: string; perTxUsd: string; dailyUsd: string }): Promise<BuiltTx>;
+  buildCreateSubscriptionTx(input: { owner: string; agent: string; merchant: string; amountUsdc: string; intervalSecs: number; expiryDays?: number }): Promise<BuiltTx>;
+  buildEscrowHoldTx(input: { agent: string; merchant: string; amountUsdc: string; releaseAfterSecs?: number; expiryDays?: number }): Promise<BuiltTx>;
   submitWithSigner(
     built: BuiltTx,
     sign: (xdr: string) => Promise<string>,

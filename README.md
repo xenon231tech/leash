@@ -119,12 +119,19 @@ Tests:
 
 ```bash
 npm run test:server     # 8 tests: verify/replay/expiry/wrong-amount/multi-agent/…
-npm run test:contract   # 18 Rust unit tests (policy enforcement, multi-agent isolation, event format)
+npm run test:contract   # 55 Rust unit tests (policy, multi-agent, v3 rules, v4 safeguards)
 ```
 
 ## Live testnet deployment
 
-- Vault v2 (multi-agent): `CCS7PRHWIE3DZEV5YA352AUQITRUTF2DBDG776FJX7MOISPDOX7Q7Z7D`
+- **Vault v4 (current demo)**: `CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W`
+  ([explorer](https://stellar.expert/explorer/testnet/contract/CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W))
+  — phase 8 safeguards (auto-freeze, USD oracle caps, multisig,
+  dead-man, subscriptions, escrow, budget links) on top of v3 rules;
+  proof record `deployment-v4.json`, summary
+  [PHASE8-REPORT.md](./PHASE8-REPORT.md). Supersedes vault v3
+  `CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR`.
+- Vault v2 (multi-agent, historical): `CCS7PRHWIE3DZEV5YA352AUQITRUTF2DBDG776FJX7MOISPDOX7Q7Z7D`
   ([explorer](https://stellar.expert/explorer/testnet/contract/CCS7PRHWIE3DZEV5YA352AUQITRUTF2DBDG776FJX7MOISPDOX7Q7Z7D))
   — agents A `GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M`
   (0.10/5.00) and B `GCLTJ6C67SGSCJGQZRTYL2MJG4Z7ZDG3JJZCA734QJVQAXPUWXTATG3L`
@@ -176,15 +183,15 @@ See [SPIKE-REPORT.md](./SPIKE-REPORT.md),
 [PHASE2-REPORT.md](./PHASE2-REPORT.md),
 [PHASE6A-REPORT.md](./PHASE6A-REPORT.md) (multi-agent v2), and
 [PHASE6-REPORT.md](./PHASE6-REPORT.md) (phase 6 summary) for full
-evidence. Phase 7 is summarized in [PHASE7-REPORT.md](./PHASE7-REPORT.md).
-Queued next phases are listed in [BACKLOG.md](./BACKLOG.md): phase 8
-(auto-freeze, oracle caps, multi-sig, subscriptions, escrow, …).
+evidence. Phase 7 is summarized in [PHASE7-REPORT.md](./PHASE7-REPORT.md);
+phase 8 in [PHASE8-REPORT.md](./PHASE8-REPORT.md). Queued next phase
+(9) is listed in [BACKLOG.md](./BACKLOG.md).
 
 
 ## Phase 7 additions
 
 - **Create your own vault** — connected Varial wallet deploys its own
-  v3 vault from the uploaded WASM hash and becomes owner; demo vs
+  vault (now v4 WASM) from the uploaded WASM hash and becomes owner; demo vs
   my-vault context is labeled, non-owner demo actions are blocked
   pre-sign with a clear message. Proof:
   `deployment-own-vault-proof.json`.
@@ -209,12 +216,39 @@ Queued next phases are listed in [BACKLOG.md](./BACKLOG.md): phase 8
 - **Mainnet: not deployed.** Do not send real funds to any Leash vault
   until the checklist in `docs/MAINNET-READINESS.md` is cleared.
 
+## Phase 8 additions
+
+- **Auto-freeze** — per-agent velocity rule; the pay that would exceed
+  it freezes the agent on-chain and moves no funds; owner unfreezes.
+- **USD caps via oracle** — per-agent USD per-tx/daily caps priced by
+  the Reflector SEP-40 testnet oracle
+  (`CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`,
+  ticker `Other("USDC")` — ticker-based, not issuer-bound; stale or
+  missing prices fail closed).
+- **Multi-sig owner** — owner + **all** co-signers (N-of-N) must
+  authorize sensitive owner actions; general M-of-N is not claimed.
+- **Dead-man switch** — backup address receives the full balance if
+  the owner is inactive past the configured window.
+- **Subscriptions, escrow, budget links** — recurring policy-checked
+  payments; hold/release/refund with reserved funds; one-time
+  secret-code payment links (only the SHA-256 hash goes on-chain).
+- **Dashboard** — spend analytics charts + runway forecast, x402
+  Bazaar discovery (live Coinbase catalog; Stellar listings are
+  **pubnet**, so discovery is read-only from this testnet vault and
+  non-allowlisted merchants are flagged), status section,
+  integration guides (`docs/INTEGRATION.md`), Indonesian UI toggle
+  (key UI strings), light/dark toggle, installable PWA with
+  **local device budget alerts** (no push server / no server push).
+- All v4 features proven on testnet: `deployment-v4.json` +
+  `scripts/prove-phase8-contract.mjs`.
+
 ## Judging criteria mapping
 
 - **Working product (30)** — deployed multi-agent vault,
   one-command two-agent demo with real testnet txs, live-data
   dashboard listing every agent/policy, dual-rail merchant server,
-  48 contract + 8 server + 62 owner-console + 24 SDK/CLI/notify/template tests.
+  55 contract + 8 server + owner-console/wallet browser harnesses +
+  SDK/CLI/notify/template tests; v4 safeguards proven on testnet.
 - **Innovation (25)** — moves the x402 spending limit from agent code
   into an on-chain policy contract (smart-account-style delegation
   applied to agent payments); combines x402 + Soroban policy
@@ -259,7 +293,7 @@ Queued next phases are listed in [BACKLOG.md](./BACKLOG.md): phase 8
 
 ## Layout
 
-- `contracts/leash-vault/` — Soroban multi-agent vault + per-agent policy enforcement (Rust, 48 unit tests)
+- `contracts/leash-vault/` — Soroban multi-agent vault + per-agent policy enforcement (Rust, 55 unit tests)
 - `agent/` — Leash client (`leash-client.mjs`), rogue-agent demo, stock x402 payer
 - `server/` — dual-rail paid API, strict proof verification, replay store, tests
 - `dashboard/` — landing + live dashboard + Varial owner console
@@ -270,7 +304,7 @@ Queued next phases are listed in [BACKLOG.md](./BACKLOG.md): phase 8
 - `cli/` — read-only `leash` CLI (`node cli/bin/leash.mjs status`)
 - `notify/` — HMAC webhook + Telegram-ready notifications (bring your own token)
 - `templates/` — research / trading-data / content policy presets
-- `docs/` — security audit (internal review), passkey/sponsored-fees, mainnet readiness
+- `docs/` — integration guide, security audit (internal review), passkey/sponsored-fees, mainnet readiness
 - `mpp/` — cancelled rail research only; not executed or claimed
 - `scripts/` — testnet setup, deploy, EURC vault, flow helpers
 

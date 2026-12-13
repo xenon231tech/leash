@@ -16,6 +16,7 @@ Usage:
   leash spend [--limit N] [--json]      Recent agent payments (newest first)
   leash templates [name] [--json]       Policy templates (research/trading/content)
   leash csv [--limit N] [--out FILE]    Payments history as CSV (stdout default)
+  leash v4 [--json]                     Subscriptions, escrows, links, safeguards
   leash help                            This help
 
 Options:
@@ -161,6 +162,19 @@ export async function run(argv, {
       case "spend": {
         const payments = await clientFactory(flags, env).getPayments(limit(flags, 10));
         flags.json ? printJson(payments) : print(formatSpend(payments));
+        return 0;
+      }
+      case "v4": {
+        const v4 = await clientFactory(flags, env).getV4State();
+        if (flags.json) printJson(v4);
+        else {
+          print(`Subscriptions: ${(v4.subscriptions ?? []).filter(x => x.active).length} active / ${(v4.subscriptions ?? []).length} total`);
+          print(`Escrows: ${(v4.escrows ?? []).length} · reserved ${v4.escrowReservedStroops} stroops`);
+          print(`Budget links: ${(v4.budgetLinks ?? []).length}`);
+          print(`Oracle: ${v4.oracle?.oracle ?? "not set"} (${v4.oracle?.asset ?? "-"})`);
+          print(`Multi-sig co-signers: ${v4.multisig?.signers?.length ?? 0}`);
+          print(`Dead-man: ${v4.deadman?.backup ? "armed -> " + v4.deadman.backup : "not set"}`);
+        }
         return 0;
       }
       case "csv": {

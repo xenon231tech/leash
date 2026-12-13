@@ -16,13 +16,13 @@ const USDC_CONTRACT = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
 const USDC_DECIMALS = 7;
 const VAULT =
   process.env.VAULT_CONTRACT_ID ??
-  "CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR";
+  "CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W";
 const EURC_CONTRACT = "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ";
 const EURC_VAULT =
   process.env.EURC_VAULT_CONTRACT_ID ??
   "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD";
 const VAULT_WASM_HASH =
-  "dc3dcbc65002d62efd57b57dd4cebcfa92a1da1ec1891c41de2bdcafab80f186";
+  "d54e7b0817f646006e5e2945bb8356aedf5786baed48ffb2dffb3d9bfddad10f";
 const OWNER =
   process.env.OWNER_ADDRESS ??
   "GDOEW2OAKV7O5ROZJ3AOCA3W7XJJ3FKBI2BXI57L2UCLHJEKHDAKNEKV";
@@ -122,6 +122,34 @@ async function getMerchantCategories(agents) {
   return Object.fromEntries(entries);
 }
 
+async function getV4State(agents) {
+  const read = async (method, args = []) => {
+    try { return jsonSafe(await simulateRead(VAULT, method, args, OWNER)); }
+    catch { return null; }
+  };
+  const [subscriptions, escrows, budgetLinks, deadman, multisig, oracle, escrowReserved] =
+    await Promise.all([
+      read("get_subscriptions"), read("get_escrows"), read("get_budget_links"),
+      read("get_deadman"), read("get_multisig"), read("get_oracle"), read("escrow_reserved"),
+    ]);
+  const freeze = {};
+  await Promise.all(agents.map(async (a) => {
+    const arg = [StellarSdk.Address.fromString(a.address).toScVal()];
+    const [cfg, st, usd] = await Promise.all([
+      read("get_freeze_config", arg), read("get_freeze_state", arg), read("get_usd_caps", arg)]);
+    freeze[a.address] = { config: cfg, state: st, usdCaps: usd };
+  }));
+  const strip = (rows) => (rows ?? []).map((r) => {
+    const { code_hash, ...rest } = r ?? {};
+    return { ...rest, amountUsdc: r?.amount != null ? fmtUsdc(r.amount) : undefined };
+  });
+  return {
+    subscriptions: strip(subscriptions), escrows: strip(escrows),
+    budgetLinks: strip(budgetLinks), deadman, multisig, oracle, freeze,
+    escrowReservedStroops: String(escrowReserved ?? "0"),
+  };
+}
+
 async function getVaultState() {
   const [balance, allPolicies, owner, latest] = await Promise.all([
     simulateRead(VAULT, "balance", [], OWNER),
@@ -133,19 +161,21 @@ async function getVaultState() {
     address,
     policy: policyView(policy),
   }));
-  const [pending, merchantCategories] = await Promise.all([
+  const [pending, merchantCategories, v4] = await Promise.all([
     getPendingApprovals(),
     getMerchantCategories(agents),
+    getV4State(agents),
   ]);
   return {
     network: "stellar:testnet",
     vault: VAULT,
-    vaultVersion: 3,
+    vaultVersion: 4,
     wasmHash: VAULT_WASM_HASH,
     pendingApprovals: pending.pendingApprovals,
     ...(pending.pendingApprovalsError
       ? { pendingApprovalsError: pending.pendingApprovalsError } : {}),
     merchantCategories,
+    ...v4,
     owner,
     token: USDC_CONTRACT,
     balanceStroops: balance.toString(),
@@ -228,7 +258,7 @@ export default async function handler(req, res) {
     if (Date.now() - cache.at >= 8_000 || !cache.body) {
       const [vault, payments, eurcVault] = await Promise.all([
         getVaultState(),
-        getRecentPayEvents(10),
+        getRecentPayEvents(50),
         getEurcVaultState(),
       ]);
       cache = { at: Date.now(), body: { ...vault, payments, eurcVault } };
