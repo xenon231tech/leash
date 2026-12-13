@@ -65,3 +65,33 @@ Screenshots: `ux-screenshots/after/` (390 + 1280, EN/ID, light/dark via script).
 Refresh site on phone: one yellow button to start; try pinch (should not zoom);
 open Menu (6 items); scroll to console and follow steps 1-5;
 "More features" only if wanted.
+
+## Desktop polish (13 Dec 2026, user: desktop site looks very ugly)
+Audit screenshots: `ux-screenshots/desktop-before/` (1280/1440/1920, all tabs,
+EN dark + ID light). What was ugly:
+1. Double navigation: centered "Menu" pill in the header plus a second huge
+   tab bar below it — two sticky bars eating vertical space.
+2. Centered narrow hero with empty sides; live demo card below the fold.
+3. Owner console: stepper pills stretched full width, panels unbalanced.
+4. Activity: sparse full-width payment rows with huge gaps, analytics far below.
+5. More: edge-to-edge accordion rows, no container, no card structure.
+
+Fix (desktop-only CSS >=1024px; mobile tabs/no-zoom untouched):
+- Centered 1200px container; Menu pill hidden on desktop (tabs cover it);
+  tabs become one slim floating segmented control under the header.
+- Hero two-column: copy + CTA left, live demo card (2x2 tiles) right,
+  both above the fold at 1280/1440/1920.
+- Owner console two-column: guidance rail left (heading, demo-vs-yours note,
+  vertical 5-step stepper), panels stacked right at full form width.
+- Activity two-column: payments left, analytics/charts right; compact rows.
+- More as a 2-column card grid (expanders are cards; opened sections use
+  inner 2-column grids); Pricing/Questions side by side.
+- Refined desktop type scale (h1 <=64px, h2 <=44px), section rhythm 56-72px,
+  footer wordmark capped.
+
+Verification: `scripts/screenshot-desktop.mjs` 1280/1440/1920 all tabs
+EN dark + ID light, horizontal overflow 0px everywhere, screenshots in
+`ux-screenshots/desktop-after/` inspected visually. Mobile regression:
+`scripts/screenshot-ux.mjs` 390px heights unchanged (Home 2708, My vault
+3435, Activity 2650, More 1639), no-zoom viewport + 16px inputs asserted.
+Harness: test-wallet-connect, test-owner-actions, test-phase9 ALL PASS.
