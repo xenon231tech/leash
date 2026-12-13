@@ -1,0 +1,27 @@
+{
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "description": "Leash \u2014 put your AI agent on a leash. On-chain spending limits for AI agents on Stellar.",
+  "engines": {
+    "node": ">=22"
+  },
+  "name": "leash",
+  "private": true,
+  "scripts": {
+    "demo": "node agent/rogue-demo.mjs",
+    "dashboard": "node dashboard/server.mjs",
+    "server": "node server/index.mjs",
+    "setup": "node scripts/setup-accounts.mjs",
+    "deploy": "node scripts/deploy-vault.mjs",
+    "pay:demo": "node agent/pay-x402-demo.mjs",
+    "test:server": "node --test server/test/verify.test.mjs",
+    "test:contract": "cd contracts/leash-vault && cargo test"
+  },
+  "type": "module",
+  "version": "0.1.0",
+  "workspaces": [
+    "agent",
+    "server"
+  ]
+}

@@ -1,0 +1,10 @@
+node_modules/
+target/
+.env
+.env.*
+*.toml.orig
+# Secrets live in ~/.config/stellar-allowance — never commit keys.
+*.secret
+secret*.txt
+.DS_Store
+server/data/

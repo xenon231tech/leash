@@ -1,0 +1,136 @@
+// Leash demo merchant API — a paid endpoint with two payment rails:
+//
+// 1. Stock x402 "exact" scheme (any normal Stellar wallet pays via a
+//    facilitator).
+// 2. Leash rail: an AI agent pays from its owner's Leash vault via
+//    vault.pay(agent, merchant, amount), which enforces the owner's
+//    on-chain policy (per-tx cap, daily cap, allowlist, expiry,
+//    revoke). The agent presents the settlement tx hash in the
+//    `x-leash-payment` header; this server verifies the vault's `pay`
+//    event on-chain (strictly, replay-guarded, freshness-checked)
+//    before serving.
+//
+// The 402 challenge advertises Leash terms in the `x-leash-terms`
+// header (JSON) and at GET /leash/terms, so a Leash agent needs no
+// out-of-band configuration. GET /leash/policy?agent=G... returns the
+// agent's live on-chain policy summary.
+import express from "express";
+import { paymentMiddleware, x402ResourceServer } from "@x402/express";
+import { HTTPFacilitatorClient } from "@x402/core/server";
+import { ExactStellarScheme } from "@x402/stellar/exact/server";
+import { getVaultState, rpc as defaultRpc, USDC_CONTRACT } from "../shared/chain.mjs";
+import { ReplayStore } from "./replay-store.mjs";
+import { createVerifier } from "./verify.mjs";
+
+export function createApp(config = {}) {
+  const merchant = config.merchant ?? process.env.MERCHANT_ADDRESS;
+  const vault = config.vault ?? process.env.VAULT_CONTRACT_ID;
+  const price = config.price ?? process.env.PRICE_USDC ?? "0.05";
+  const priceStroops = BigInt(Math.round(parseFloat(price) * 10_000_000));
+  const facilitatorUrl =
+    config.facilitatorUrl ?? process.env.FACILITATOR_URL ?? "https://www.x402.org/facilitator";
+  const maxAgeSecs = config.maxAgeSecs ?? Number(process.env.PROOF_MAX_AGE_SECS ?? 600);
+  const rpc = config.rpc ?? defaultRpc;
+  if (!merchant) throw new Error("MERCHANT_ADDRESS env is required");
+
+  const replayStore =
+    config.replayStore ??
+    new ReplayStore(process.env.LEASH_REPLAY_FILE ?? new URL("./data/redeemed.json", import.meta.url).pathname);
+  const verifyLeashPayment = createVerifier({
+    rpc, vault, merchant, priceStroops, replayStore, maxAgeSecs,
+  });
+
+  const leashTerms = {
+    scheme: "leash-vault",
+    network: "stellar:testnet",
+    vaultContractId: vault ?? null,
+    merchant,
+    asset: USDC_CONTRACT,
+    amountStroops: priceStroops.toString(),
+    priceUsdc: price,
+    paymentHeader: "x-leash-payment",
+    howToPay:
+      "Call vault.pay(agent, merchant, amountStroops) from the agent key, " +
+      "then retry this request with header x-leash-payment: <tx hash>. " +
+      "The vault enforces the owner's policy on-chain; proofs expire " +
+      `after ${maxAgeSecs}s and can be redeemed once.`,
+    policyEndpoint: "/leash/policy?agent=<agent address>",
+    termsEndpoint: "/leash/terms",
+  };
+
+  const app = express();
+  app.use(express.json());
+
+  app.get("/health", (_req, res) =>
+    res.json({ ok: true, merchant, vault: vault ?? null, price, redeemed: replayStore.size }),
+  );
+  app.get("/leash/terms", (_req, res) => res.json(leashTerms));
+
+  app.get("/leash/policy", async (req, res) => {
+    const agent = req.query.agent;
+    if (!vault) return res.status(503).json({ error: "vault not configured" });
+    if (!/^G[A-Z2-7]{55}$/.test(agent ?? ""))
+      return res.status(400).json({ error: "agent query param must be a G address" });
+    try {
+      res.json(await getVaultState(vault, agent, merchant));
+    } catch (err) {
+      res.status(502).json({ error: "chain read failed", detail: String(err?.message ?? err) });
+    }
+  });
+
+  // Leash rail first: presented proof -> verify -> serve or 402.
+  // Unpaid requests fall through to the stock x402 middleware, with
+  // Leash terms attached so the 402 advertises both rails.
+  app.get("/api/protected", async (req, res, next) => {
+    const txHash = req.header("x-leash-payment");
+    if (!txHash) {
+      res.setHeader("x-leash-terms", JSON.stringify(leashTerms));
+      return next();
+    }
+    try {
+      const result = await verifyLeashPayment(txHash);
+      if (!result.ok)
+        return res.status(402).json({ error: "leash payment rejected", ...result, leash: leashTerms });
+      return res.json({
+        data: "premium market signal: XLM sentiment 0.72 (demo data)",
+        paidVia: "leash",
+        agent: result.agent,
+        amountStroops: result.amount,
+      });
+    } catch (err) {
+      return res.status(502).json({ error: "verification failed", detail: String(err?.message ?? err) });
+    }
+  });
+
+  // Stock x402 rail for normal wallets.
+  const facilitatorClient = new HTTPFacilitatorClient({ url: facilitatorUrl });
+  const resourceServer = new x402ResourceServer(facilitatorClient).register(
+    "stellar:testnet",
+    new ExactStellarScheme(),
+  );
+  app.use(
+    paymentMiddleware(
+      {
+        "GET /api/protected": {
+          accepts: {
+            scheme: "exact",
+            price: `$${price}`,
+            network: "stellar:testnet",
+            payTo: merchant,
+          },
+          description: "Premium market signal (demo)",
+        },
+      },
+      resourceServer,
+    ),
+  );
+
+  app.get("/api/protected", (_req, res) =>
+    res.json({
+      data: "premium market signal: XLM sentiment 0.72 (demo data)",
+      paidVia: "x402-exact",
+    }),
+  );
+
+  return { app, replayStore, leashTerms };
+}

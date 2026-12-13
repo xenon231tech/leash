@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Leash — Put your AI agent on a leash</title>
+<meta name="description" content="On-chain spending limits for AI agents that pay for APIs in USDC over x402 on Stellar." />
+<style>
+  :root{
+    --bg:#0a0d10; --card:#161b1f; --text:#f2f3f0; --muted:#9aa0a3;
+    --accent:#f2d24b; --lavender:#b9b3e8;
+    --mint:#cdeadd; --peach:#f6d9c3; --periwinkle:#c9d2f2; --pink:#f2cfe0;
+    --light:#f4f6f3; --ink:#10131a; --line:rgba(255,255,255,.08); --line-dark:rgba(16,19,26,.1);
+  }
+  *{box-sizing:border-box;margin:0}
+  html{scroll-behavior:smooth}
+  body{font-family:Inter,"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+  .eyebrow{font-family:ui-monospace,SFMono-Regular,monospace;text-transform:uppercase;letter-spacing:.18em;font-size:11px;color:var(--muted)}
+  a{color:inherit}
+  header{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);background:rgba(10,13,16,.72);border-bottom:1px solid var(--line)}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;height:68px;gap:12px}
+  .logo{font-weight:800;font-size:22px;letter-spacing:-.03em;text-decoration:none}
+  .logo b{background:var(--accent);color:#000;border-radius:999px;padding:2px 12px}
+  .pill{display:inline-block;border-radius:999px;padding:14px 28px;font-weight:700;font-size:15px;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+  .pill.primary{background:var(--accent);color:#000}
+  .pill.ghost{border:1px solid rgba(255,255,255,.25);color:var(--text);background:transparent}
+  .pill.small{padding:9px 18px;font-size:13px}
+  .pill:disabled{opacity:.45;cursor:not-allowed}
+  .badge{font-family:ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;font-size:10px;
+    border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);white-space:nowrap}
+  .badge b{color:var(--accent)}
+  #menuOverlay{display:none;border-bottom:1px solid var(--line);background:rgba(13,17,20,.97);backdrop-filter:blur(14px)}
+  #menuOverlay.open{display:block}
+  #menuOverlay .wrap{display:grid;grid-template-columns:1.2fr .8fr;gap:32px;padding-top:36px;padding-bottom:44px}
+  #menuOverlay nav a{display:flex;gap:16px;align-items:baseline;text-decoration:none;font-size:30px;font-weight:800;letter-spacing:-.02em;padding:10px 0}
+  #menuOverlay nav a span{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);letter-spacing:.14em}
+  .menu-card{background:#0d2531;border-radius:24px;padding:28px}
+  .menu-card p{color:#c7d3da;line-height:1.6;margin:14px 0 20px}
+  .hero{text-align:center;padding:104px 0 92px}
+  h1{font-size:clamp(44px,7vw,86px);line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:18px 0}
+  h1 .grad{background:linear-gradient(90deg,#fff,var(--lavender));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{max-width:640px;margin:0 auto 34px;color:var(--muted);font-size:17px;line-height:1.6}
+  .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .datacard{max-width:920px;margin:64px auto 0;background:var(--card);border:1px solid var(--line);border-radius:32px;padding:28px;text-align:left}
+  .datacard .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px;flex-wrap:wrap}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .tile{border-radius:20px;padding:20px;color:var(--ink)}
+  .tile .label{font-family:ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;font-size:10px;opacity:.65}
+  .tile .value{font-size:34px;font-weight:800;letter-spacing:-.03em;margin-top:8px;overflow-wrap:anywhere}
+  .tile .note{font-size:13px;opacity:.7;margin-top:4px}
+  .datacard footer{margin-top:20px;padding-top:16px;border-top:1px solid var(--line);
+    font-family:ui-monospace,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .datacard footer a{color:var(--accent);text-decoration:none}
+  .status-dot{color:var(--accent)}
+  .manifesto{padding:20px 0 104px}
+  .manifesto p{max-width:880px;margin:0 auto;font-size:clamp(22px,3vw,32px);line-height:1.35;letter-spacing:-.02em;font-weight:600}
+  .manifesto p span{color:var(--muted)}
+  .light{background:var(--light);color:var(--ink);padding:104px 0}
+  .light .eyebrow{color:#5a6066}
+  .light h2{font-size:clamp(32px,4vw,50px);letter-spacing:-.03em;line-height:1.08;margin:14px 0 16px}
+  .light .lede{color:#5a6066;font-size:16px;line-height:1.6;max-width:680px}
+  .roles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:44px}
+  .role{border-radius:24px;padding:26px;color:var(--ink)}
+  .role .num{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.14em;opacity:.6;text-transform:uppercase}
+  .role h3{font-size:24px;letter-spacing:-.02em;margin:10px 0}
+  .role p{color:rgba(16,19,26,.72);font-size:15px;line-height:1.55}
+  .tablecard{background:#fff;border-radius:32px;padding:12px 28px;margin-top:44px;box-shadow:0 24px 60px rgba(16,19,26,.08);overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:640px}
+  th{font-family:ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;font-size:11px;color:#5a6066;text-align:left;padding:20px 12px 14px}
+  td{padding:16px 12px;border-top:1px solid var(--line-dark);font-size:15px;line-height:1.5;vertical-align:top}
+  td:first-child{font-weight:700}
+  .marquee-band{padding:96px 0 0}
+  .marquee-band h2{font-size:clamp(32px,4vw,50px);letter-spacing:-.03em;margin:14px 0 12px}
+  .marquee-band .lede{color:var(--muted);max-width:640px;line-height:1.6}
+  .marquee{overflow:hidden;border-block:1px solid var(--line);margin-top:48px;padding:26px 0;white-space:nowrap}
+  .marquee .track{display:inline-block;animation:scroll 30s linear infinite;font-weight:800;font-size:28px;letter-spacing:-.02em}
+  .marquee:hover .track{animation-play-state:paused}
+  .marquee span{margin:0 28px;color:var(--muted)}
+  .marquee span b{color:var(--accent)}
+  @keyframes scroll{to{transform:translateX(-50%)}}
+  .activity{padding:96px 0}
+  .activity h2{font-size:clamp(32px,4vw,50px);letter-spacing:-.03em;margin:14px 0 12px}
+  .activity .lede{color:var(--muted);max-width:680px;line-height:1.6}
+  .paylist{margin-top:40px;border:1px solid var(--line);border-radius:28px;overflow:hidden}
+  .payrow{display:grid;grid-template-columns:110px 1fr 1fr 130px;gap:16px;padding:18px 24px;border-top:1px solid var(--line);align-items:center;font-size:14px}
+  .payrow:first-child{border-top:0}
+  .payrow .amt{font-size:20px;font-weight:800;letter-spacing:-.02em}
+  .payrow .mono{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+  .payrow a{color:var(--accent);text-decoration:none;font-family:ui-monospace,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em}
+  .empty{padding:28px 24px;color:var(--muted)}
+  .console{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:44px}
+  .panel{background:#fff;border-radius:28px;padding:28px;box-shadow:0 24px 60px rgba(16,19,26,.08)}
+  .panel.dark{background:var(--ink);color:var(--text)}
+  .panel h3{font-size:24px;letter-spacing:-.02em;margin-bottom:8px}
+  .panel p{color:#5a6066;line-height:1.6;font-size:15px}
+  .panel.dark p{color:var(--muted)}
+  .field{margin-top:16px}
+  .field label{display:block;font-family:ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;font-size:10px;color:#5a6066;margin-bottom:7px}
+  .panel.dark .field label{color:var(--muted)}
+  .field input{width:100%;border:1px solid var(--line-dark);border-radius:14px;padding:12px 14px;font-size:15px;font-family:inherit;background:#fff;color:var(--ink)}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+  .pill.dark{background:var(--ink);color:#fff}
+  .pill.outline-dark{border:1px solid var(--line-dark);background:transparent;color:var(--ink)}
+  .pill.danger{background:#f2cfe0;color:var(--ink)}
+  #ownerStatus{margin-top:16px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+  .pricing{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:44px}
+  .price-card{border-radius:28px;padding:34px;position:relative}
+  .price-card.black{background:var(--ink);color:var(--text)}
+  .price-card.white{background:#fff;box-shadow:0 24px 60px rgba(16,19,26,.08)}
+  .price-card .big{font-size:64px;font-weight:800;letter-spacing:-.04em;margin:14px 0}
+  .price-card ul{list-style:none;padding:0;margin:0 0 26px}
+  .price-card li{padding:8px 0;border-top:1px solid var(--line-dark);font-size:15px}
+  .price-card.black li{border-top-color:var(--line)}
+  .price-badge{position:absolute;top:-14px;left:28px;background:var(--accent);color:#000;border-radius:999px;
+    padding:6px 14px;font-family:ui-monospace,monospace;text-transform:uppercase;letter-spacing:.12em;font-size:10px;font-weight:700}
+  .faq{display:grid;grid-template-columns:5fr 7fr;gap:48px}
+  .faq details{border-top:1px solid var(--line-dark);padding:20px 0}
+  .faq summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq details p{color:#5a6066;line-height:1.65;margin-top:12px;font-size:15px}
+  footer.site{padding:104px 0 0;text-align:center;overflow:hidden}
+  footer.site h2{font-size:clamp(34px,5vw,56px);letter-spacing:-.03em;margin:14px 0 16px}
+  footer.site .lede{color:var(--muted);max-width:560px;margin:0 auto 32px;line-height:1.6}
+  .wordmark{font-size:clamp(90px,18vw,230px);font-weight:800;letter-spacing:-.04em;line-height:.9;margin-top:72px;
+    background:linear-gradient(180deg,#3a4148,#0a0d10);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .bottombar{border-top:1px solid var(--line);padding:20px 0;color:var(--muted);
+    font-family:ui-monospace,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;
+    display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;text-align:left}
+  @media(max-width:900px){
+    .tiles,.roles{grid-template-columns:1fr 1fr}
+    .console,.pricing,.faq,#menuOverlay .wrap{grid-template-columns:1fr}
+    .payrow{grid-template-columns:1fr 1fr}
+    .hide-mobile{display:none}
+  }
+  @media(max-width:540px){.tiles,.roles{grid-template-columns:1fr}.hero{padding:72px 0 64px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="#"><b>leash</b></a>
+  <button class="pill ghost small" id="menuBtn" aria-expanded="false">Menu</button>
+  <div style="display:flex;gap:10px;align-items:center">
+    <span class="badge hide-mobile"><b>●</b> Stellar testnet · live data</span>
+    <a class="pill primary small" href="#console">Owner console</a>
+  </div>
+</div>
+<div id="menuOverlay"><div class="wrap">
+  <nav>
+    <a href="#policy"><span>01</span>Live policy</a>
+    <a href="#roles"><span>02</span>Roles</a>
+    <a href="#compare"><span>03</span>Why on-chain</a>
+    <a href="#activity"><span>04</span>Live payments</a>
+    <a href="#console"><span>05</span>Owner console</a>
+    <a href="#faq"><span>06</span>FAQ</a>
+  </nav>
+  <div class="menu-card">
+    <span class="badge"><b>Demo</b> · testnet USDC</span>
+    <p>Every number on this page is read live from the Leash vault contract on Stellar testnet. No mock data.</p>
+    <a class="pill primary small" href="#activity">See live payments</a>
+  </div>
+</div></div>
+</header>
+
+<section class="hero"><div class="wrap">
+  <div class="eyebrow">On-chain spending limits · Stellar testnet</div>
+  <h1>Put your AI agent<br/><span class="grad">on a leash.</span></h1>
+  <p class="sub">Your agent pays for APIs in USDC over x402. Leash enforces the budget
+  in a Soroban contract — per-transaction cap, daily cap, merchant allowlist, expiry,
+  instant revoke — so a rogue agent cannot overspend, even with its own key.</p>
+  <div class="cta">
+    <a class="pill primary" href="#policy">See the live policy</a>
+    <a class="pill ghost" href="#compare">Why on-chain?</a>
+  </div>
+
+  <div class="datacard" id="policy">
+    <div class="row">
+      <span class="eyebrow">Agent allowance · live from testnet</span>
+      <span class="eyebrow"><span class="status-dot">●</span> <span id="policyStatus">Loading…</span></span>
+    </div>
+    <div class="tiles">
+      <div class="tile" style="background:var(--mint)"><div class="label">Per-tx cap</div><div class="value" id="tilePerTx">—</div><div class="note">max single payment</div></div>
+      <div class="tile" style="background:var(--peach)"><div class="label">Daily cap</div><div class="value" id="tileDaily">—</div><div class="note">per UTC day</div></div>
+      <div class="tile" style="background:var(--periwinkle)"><div class="label">Spent today</div><div class="value" id="tileSpent">—</div><div class="note" id="tileSpentNote">enforced on-chain</div></div>
+      <div class="tile" style="background:var(--pink)"><div class="label">Vault balance</div><div class="value" id="tileBalance">—</div><div class="note" id="tileExpiry">testnet USDC</div></div>
+    </div>
+    <footer>
+      <span>Vault <a id="vaultLink" href="#" target="_blank" rel="noreferrer">—</a></span>
+      <span id="latestPayment">Latest payment · —</span>
+      <span id="readAt">Reading chain…</span>
+    </footer>
+  </div>
+</div></section>
+
+<section class="manifesto"><div class="wrap">
+  <p>An agent with a funded key can spend until the balance is gone.
+  <span>Today's caps live in the agent's own code — a prompt-injected agent can ignore them.
+  Leash moves the limit into a contract none of the parties can argue with.</span></p>
+</div></section>
+
+<section class="light" id="roles"><div class="wrap">
+  <div class="eyebrow">Roles</div>
+  <h2>Four parties. One contract<br/>that says no.</h2>
+  <p class="lede">The owner sets the rules once. The agent spends autonomously inside them.
+  The merchant gets paid per call. The contract checks every rule before a single stroop moves.</p>
+  <div class="roles">
+    <div class="role" style="background:var(--mint)"><div class="num">01 · Owner</div><h3>Owner</h3><p>Funds the vault, sets the policy, revokes in one transaction.</p></div>
+    <div class="role" style="background:var(--peach)"><div class="num">02 · Agent</div><h3>Agent</h3><p>Holds its own key, pays APIs autonomously — inside the caps.</p></div>
+    <div class="role" style="background:var(--periwinkle)"><div class="num">03 · Merchant</div><h3>Merchant API</h3><p>Charges per call over x402, verifies the vault payment on-chain.</p></div>
+    <div class="role" style="background:var(--pink)"><div class="num">04 · Contract</div><h3>Contract</h3><p>Checks every rule before funds move. No exceptions, no trust.</p></div>
+  </div>
+
+  <div id="compare" style="margin-top:96px">
+    <div class="eyebrow">Comparison</div>
+    <h2>Client-side cap vs<br/>on-chain policy.</h2>
+    <div class="tablecard"><table>
+      <thead><tr><th>Dimension</th><th>Cap in agent code</th><th>Leash vault</th></tr></thead>
+      <tbody>
+        <tr><td>Who enforces it</td><td>The agent itself</td><td>Soroban contract, every payment</td></tr>
+        <tr><td>Prompt injection</td><td>Can talk the agent past its limit</td><td>Over-cap payments revert on-chain</td></tr>
+        <tr><td>Compromised agent key</td><td>Full balance at risk</td><td>Loss bounded by caps + allowlist</td></tr>
+        <tr><td>Kill switch</td><td>Rotate keys, hope it stops</td><td>One revoke transaction, instant</td></tr>
+        <tr><td>Audit trail</td><td>Agent logs, if it kept them</td><td>Every payment is an on-chain event</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</div></section>
+
+<section class="marquee-band"><div class="wrap">
+  <div class="eyebrow">Safeguards</div>
+  <h2>Enforced in code.</h2>
+  <p class="lede">Every rule below is checked inside <span style="font-family:ui-monospace,monospace">vault.pay()</span>
+  before any token moves. Violations revert; no partial payments, no exceptions.</p>
+</div>
+<div class="marquee"><div class="track" id="marqueeTrack"></div></div>
+</section>
+
+<section class="activity" id="activity"><div class="wrap">
+  <div class="eyebrow">Live payments · Stellar testnet</div>
+  <h2>Real payments,<br/>read from chain.</h2>
+  <p class="lede">Recent <span style="font-family:ui-monospace,monospace">pay</span> events emitted by the vault
+  contract, newest first. Each row links to the transaction on the explorer.</p>
+  <div class="paylist" id="payList"><div class="empty">Loading live payments…</div></div>
+</div></section>
+
+<section class="light" id="console"><div class="wrap">
+  <div class="eyebrow">Owner console</div>
+  <h2>Fund it. Cap it.<br/>Revoke it.</h2>
+  <p class="lede">Connect Freighter (testnet) as the vault owner to deposit, set policy,
+  revoke, or withdraw. Signing happens in your wallet — this page never sees a secret key.
+  Without Freighter, use the CLI demo in the repo (<span style="font-family:ui-monospace,monospace">npm run demo</span>).</p>
+  <div class="console">
+    <div class="panel">
+      <h3>Wallet</h3>
+      <p id="walletState">Freighter not connected.</p>
+      <div class="btnrow">
+        <button class="pill dark" id="connectBtn">Connect Freighter</button>
+      </div>
+      <div class="field"><label>Agent address</label>
+        <input id="agentInput" value="GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M" /></div>
+      <div class="field"><label>Merchant allowlist (comma-separated)</label>
+        <input id="allowlistInput" value="GC5V3LZ2OM4SMLSOPTAQZEOELLB5R4KGR5PUEZ5UUHG43J6XGCE7TYWD" /></div>
+      <div id="ownerStatus"></div>
+    </div>
+    <div class="panel dark">
+      <h3>Policy actions</h3>
+      <p>Amounts in testnet USDC. Setting a policy also re-enables a revoked agent.</p>
+      <div class="field"><label>Deposit / withdraw amount</label>
+        <input id="amountInput" type="number" min="0" step="0.01" value="5" /></div>
+      <div class="field"><label>Per-tx cap / daily cap</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <input id="perTxInput" type="number" min="0" step="0.01" value="0.10" />
+          <input id="dailyInput" type="number" min="0" step="0.01" value="5" />
+        </div></div>
+      <div class="btnrow">
+        <button class="pill primary" data-action="deposit">Deposit</button>
+        <button class="pill ghost" data-action="set_policy">Set policy</button>
+        <button class="pill danger" data-action="revoke">Revoke agent</button>
+        <button class="pill ghost" data-action="withdraw">Withdraw</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:96px">
+    <div class="eyebrow">Pricing</div>
+    <h2>No subscriptions.<br/>Open source.</h2>
+    <div class="pricing">
+      <div class="price-card black">
+        <span class="price-badge">Hackathon build</span>
+        <div class="eyebrow">Leash vault</div>
+        <div class="big">$0</div>
+        <ul>
+          <li>Soroban policy contract, MIT licensed</li>
+          <li>Agent client + merchant server included</li>
+          <li>Testnet demo with real transactions</li>
+        </ul>
+        <a class="pill primary" href="#activity">See it working</a>
+      </div>
+      <div class="price-card white">
+        <div class="eyebrow" style="color:#5a6066">Your costs</div>
+        <div class="big">Fees only</div>
+        <ul>
+          <li>Stellar network fees per payment</li>
+          <li>Your USDC stays in your vault</li>
+          <li>Withdraw any time, owner-only</li>
+        </ul>
+        <a class="pill outline-dark" href="#faq">Read the FAQ</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="faq" id="faq" style="margin-top:96px">
+    <div>
+      <div class="eyebrow">FAQ</div>
+      <h2>Questions,<br/>answered plainly.</h2>
+    </div>
+    <div>
+      <details open><summary>Is this mainnet?<span>+</span></summary>
+        <p>No. This is a Stellar testnet demo for Stellar Hacks: Full Orbit. Balances are testnet USDC with no real value. The contract design is network-agnostic.</p></details>
+      <details><summary>How does the agent pay an x402 API?<span>+</span></summary>
+        <p>The merchant returns a standard x402 402 challenge plus Leash terms. The agent settles by calling <span style="font-family:ui-monospace,monospace">vault.pay()</span>, then retries with the tx hash. The merchant verifies the vault's pay event on-chain — amount, merchant, freshness, single redemption — before serving.</p></details>
+      <details><summary>What if the agent key is compromised?<span>+</span></summary>
+        <p>The attacker inherits the leash, not the wallet: per-tx and daily caps, merchant allowlist, and expiry still apply, and the owner can revoke in one transaction.</p></details>
+      <details><summary>Can normal wallets still pay?<span>+</span></summary>
+        <p>Yes. The demo merchant also mounts the stock x402 exact scheme, so ordinary Stellar wallets pay through a facilitator on the same endpoint.</p></details>
+      <details><summary>Where is the code?<span>+</span></summary>
+        <p>Open source (MIT): Soroban vault contract with unit tests, Node agent client, dual-rail merchant server, and this dashboard. One command runs the rogue-agent demo end to end.</p></details>
+    </div>
+  </div>
+</div></section>
+
+<footer class="site"><div class="wrap">
+  <div class="eyebrow">Stellar Hacks: Full Orbit</div>
+  <h2>Give your agent an allowance,<br/>not your wallet.</h2>
+  <p class="lede">Live on Stellar testnet. Every number on this page is read from the vault contract.</p>
+  <a class="pill primary" href="#policy">Back to live policy</a>
+  <div class="wordmark">leash</div>
+  <div class="bottombar">
+    <span>Leash · testnet demo · MIT</span>
+    <span id="footerVault">Vault —</span>
+  </div>
+</div></footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "—";
+const usdc = (stroops) => "$" + (Number(BigInt(stroops)) / 1e7).toFixed(2);
+
+// Menu overlay
+$("menuBtn").addEventListener("click", () => {
+  const open = $("menuOverlay").classList.toggle("open");
+  $("menuBtn").setAttribute("aria-expanded", String(open));
+});
+document.querySelectorAll("#menuOverlay a").forEach(a =>
+  a.addEventListener("click", () => $("menuOverlay").classList.remove("open")));
+
+// Safeguards marquee (duplicated for the loop)
+const rules = ["Per-tx cap","Daily cap","Merchant allowlist","Expiry","Instant revoke","On-chain events","Replay guard"];
+$("marqueeTrack").innerHTML = [...rules, ...rules]
+  .map((r, i) => `<span>${i % 2 ? `<b>${r}</b>` : r}</span>`).join("");
+
+let liveState = null;
+async function refresh() {
+  try {
+    const res = await fetch("/api/state");
+    if (!res.ok) throw new Error("state " + res.status);
+    const s = await res.json();
+    liveState = s;
+    const p = s.policy;
+    $("policyStatus").textContent = !p ? "No policy set"
+      : p.revoked ? "Revoked" : "Active";
+    $("tilePerTx").textContent = p ? usdc(p.per_tx_cap) : "—";
+    $("tileDaily").textContent = p ? usdc(p.daily_cap) : "—";
+    $("tileSpent").textContent = p ? usdc(p.spent_today) : "—";
+    $("tileSpentNote").textContent = p
+      ? `of ${usdc(p.daily_cap)} daily · agent ${short(s.agent)}` : "enforced on-chain";
+    $("tileBalance").textContent = "$" + Number(s.balanceUsdc).toFixed(2);
+    $("tileExpiry").textContent = p
+      ? "policy expires " + new Date(Number(p.expiry) * 1000).toLocaleDateString()
+      : "testnet USDC";
+    const vaultUrl = "https://stellar.expert/explorer/testnet/contract/" + s.vault;
+    $("vaultLink").href = vaultUrl;
+    $("vaultLink").textContent = short(s.vault);
+    $("footerVault").textContent = "Vault " + short(s.vault) + " · ledger " + s.latestLedger;
+    $("readAt").textContent = "Read " + new Date(s.readAt).toLocaleTimeString();
+    const latest = s.payments?.[0];
+    $("latestPayment").innerHTML = latest
+      ? `Latest payment · <a href="${latest.explorer}" target="_blank" rel="noreferrer">$${Number(latest.amountUsdc).toFixed(2)} · ${short(latest.txHash)}</a>`
+      : "Latest payment · —";
+    $("payList").innerHTML = s.payments?.length
+      ? s.payments.map(pay => `
+        <div class="payrow">
+          <div class="amt">$${Number(pay.amountUsdc).toFixed(2)}</div>
+          <div><div class="mono">agent ${short(pay.agent)}</div><div class="mono">merchant ${short(pay.merchant)}</div></div>
+          <div class="mono">ledger ${pay.ledger}<br/>${new Date(pay.closedAt).toLocaleString()}</div>
+          <a href="${pay.explorer}" target="_blank" rel="noreferrer">Explorer ↗</a>
+        </div>`).join("")
+      : `<div class="empty">No vault payments in the recent ledger window yet. Run <span style="font-family:ui-monospace,monospace">npm run demo</span>.</div>`;
+  } catch (err) {
+    $("policyStatus").textContent = "Chain read failed";
+    $("readAt").textContent = String(err.message ?? err);
+  }
+}
+refresh();
+setInterval(refresh, 20000);
+
+// ---- Owner console via Freighter (browser signing; no secrets here) ----
+let walletAddress = null;
+const status = (msg) => { $("ownerStatus").textContent = msg; };
+
+$("connectBtn").addEventListener("click", async () => {
+  try {
+    status("Loading Freighter API…");
+    const freighter = await import("https://esm.sh/@stellar/freighter-api@6");
+    const access = await freighter.requestAccess();
+    if (access.error) throw new Error(access.error.message ?? "access denied");
+    walletAddress = access.address;
+    const net = await freighter.getNetwork();
+    $("walletState").textContent =
+      `Connected ${short(walletAddress)} · network ${net.network ?? "unknown"}` +
+      (net.networkPassphrase?.includes("Test") ? "" : " — switch Freighter to Testnet!");
+    status("Wallet connected. Owner actions sign in Freighter.");
+  } catch (err) {
+    status("Freighter unavailable: " + (err.message ?? err) +
+      " — install the Freighter/Varial extension, or use npm run demo.");
+  }
+});
+
+document.querySelectorAll("[data-action]").forEach(btn =>
+  btn.addEventListener("click", () => ownerAction(btn.dataset.action)));
+
+async function ownerAction(action) {
+  try {
+    if (!walletAddress) { status("Connect Freighter first."); return; }
+    if (!liveState) { status("Live state not loaded yet."); return; }
+    status("Preparing " + action + "…");
+    const [freighter, S] = await Promise.all([
+      import("https://esm.sh/@stellar/freighter-api@6"),
+      import("https://esm.sh/@stellar/stellar-sdk@17"),
+    ]);
+    const rpc = new S.rpc.Server("https://soroban-testnet.stellar.org");
+    const addr = (a) => S.Address.fromString(a).toScVal();
+    const i128 = (usdcAmt) => S.nativeToScVal(BigInt(Math.round(usdcAmt * 1e7)), { type: "i128" });
+    const agent = $("agentInput").value.trim();
+    let args;
+    if (action === "deposit") args = [addr(walletAddress), i128(Number($("amountInput").value))];
+    else if (action === "withdraw") args = [addr(walletAddress), i128(Number($("amountInput").value))];
+    else if (action === "revoke") args = [addr(agent)];
+    else args = [
+      addr(agent),
+      i128(Number($("perTxInput").value)),
+      i128(Number($("dailyInput").value)),
+      S.nativeToScVal(BigInt(Math.floor(Date.now() / 1000) + 7 * 86400), { type: "u64" }),
+      S.xdr.ScVal.scvVec($("allowlistInput").value.split(",").map(x => addr(x.trim()))),
+    ];
+    const account = await rpc.getAccount(walletAddress);
+    const tx = new S.TransactionBuilder(account, {
+      fee: "1000000", networkPassphrase: S.Networks.TESTNET,
+    }).addOperation(new S.Contract(liveState.vault).call(action, ...args))
+      .setTimeout(120).build();
+    const prepared = await rpc.prepareTransaction(tx);
+    const signed = await freighter.signTransaction(prepared.toXDR(), {
+      networkPassphrase: S.Networks.TESTNET, address: walletAddress,
+    });
+    if (signed.error) throw new Error(signed.error.message ?? "signing rejected");
+    const sent = await rpc.sendTransaction(
+      S.TransactionBuilder.fromXDR(signed.signedTxXdr, S.Networks.TESTNET));
+    if (sent.status === "ERROR") throw new Error("send failed: " + JSON.stringify(sent));
+    status(action + " submitted: " + sent.hash + " — refreshing…");
+    setTimeout(refresh, 6000);
+  } catch (err) {
+    status(action + " failed: " + (err.message ?? err));
+  }
+}
+</script>
+</body>
+</html>
