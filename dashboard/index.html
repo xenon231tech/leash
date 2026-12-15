@@ -1076,7 +1076,7 @@
     <details class="advanced"><summary>What are these called technically?</summary>
       <p>Velocity auto-freeze, USD caps via the Reflector SEP-40 price oracle, N-of-N
       co-signer multi-sig, dead-man switch, subscriptions, escrow hold/release, and
-      one-time budget links (vault v4). Lists below are read live from the demo vault.</p></details>
+      one-time budget links (added in vault v4, live in the current v5 demo vault). Lists below are read live from the demo vault.</p></details>
     <div class="explainers">
       <div>
         <div class="field"><label>Auto-freeze: max payments / window secs / freeze secs (agent above)</label>
@@ -1132,7 +1132,7 @@
         <div class="btnrow"><button class="pill outline-dark small" data-action="redeem_budget_link">Redeem budget link</button></div>
       </div>
     </div>
-    <div class="v4list" id="v4List"><div class="empty" style="padding:16px 0">Loading v4 state…</div></div>
+    <div class="v4list" id="v4List"><div class="empty" style="padding:16px 0">Loading safety-tools state…</div></div>
   </div>
 
   <div class="panel" style="margin-top:16px" id="v5Panel">
@@ -1243,7 +1243,7 @@
       (<code>leash status</code>, <code>leash policy</code>, <code>leash csv</code>) and the
       <code>sdk/</code> package read the same vault state and build unsigned transactions —
       signing always stays in your wallet. The EURC vault shown in state still runs vault v2;
-      the USDC demo vault above is v4.</p>
+      the USDC demo vault above is v5.</p>
     </div>
   </div>
 
@@ -1921,7 +1921,7 @@ async function ownerAction(action, extra = {}) {
           `<a href="${explorerContract(result.contractId)}" target="_blank" rel="noreferrer">View vault</a>`
         : "") +
       (action === "create_budget_link" && window.__leashLinkSecret
-        ? `<br/>Budget link secret (share once, shown only here): <b>${window.__leashLinkSecret}</b> — redeem with the link id from the v4 list below.`
+        ? `<br/>Budget link secret (share once, shown only here): <b>${window.__leashLinkSecret}</b> — redeem with the link id from the safety-tools list below.`
         : ""));
     setTimeout(refresh, 3000);
     if (activeContext === "mine") setTimeout(refreshOwnInbox, 3500);

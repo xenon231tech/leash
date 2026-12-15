@@ -74,10 +74,13 @@ who want agent customers without trusting agent-side limits.
 ## Try it (one-command demo)
 
 Prereqs: Node ≥ 22. (Rust + stellar-cli only needed to rebuild the
-contract.) The demo uses pre-funded testnet identities whose keys live
-in `~/.config/stellar-allowance/` (mode 600, never committed); on a
-fresh clone, create your own with `stellar keys generate` +
-`node scripts/setup-accounts.mjs`, then `node scripts/deploy-vault.mjs`.
+contract.) **No accounts, keys, or setup needed**: on a fresh clone
+the demo creates ephemeral testnet accounts, funds them via
+friendbot, acquires test USDC, and deploys its own vault from the
+already-uploaded public WASM hash, then runs the full scenario.
+(Maintainer checkouts with local keys in `~/.config/stellar-allowance/`
+run against the shared demo vault instead; force fresh mode with
+`LEASH_DEMO_FRESH=1 npm run demo`.)
 
 ```bash
 npm install
@@ -124,18 +127,21 @@ Tests:
 
 ```bash
 npm run test:server     # 8 tests: verify/replay/expiry/wrong-amount/multi-agent/…
-npm run test:contract   # 55 Rust unit tests (policy, multi-agent, v3 rules, v4 safeguards)
+npm run test:contract   # 68 Rust unit tests (policy, multi-agent, v3 rules, v4 safeguards, v5 features)
 ```
 
 ## Live test deployment (advanced details)
 
 - **Vault v5 (current demo)**: `CAJCXQB7T7GEUB7FHG36JEVVQJAJJSVD3U7OMFL6QQJ4MTT2TA5WLGII`
   ([explorer](https://stellar.expert/explorer/testnet/contract/CAJCXQB7T7GEUB7FHG36JEVVQJAJJSVD3U7OMFL6QQJ4MTT2TA5WLGII))
-  — phase 8 safeguards (auto-freeze, USD oracle caps, multisig,
-  dead-man, subscriptions, escrow, budget links) on top of v3 rules;
-  proof record `deployment-v4.json`, summary
-  [PHASE8-REPORT.md](./PHASE8-REPORT.md). Supersedes vault v3
-  `CAWJ66U4JJI3U4FB5O4RTOTUCA7NRAL74QZWU7Y7LMDACHUPYI5Y6WZR`.
+  — current version: phase 9 features (agent-to-agent payments,
+  auto top-up, policy history/rollback, team roles, merchant
+  reputation, refund requests) on top of the phase 8 safeguards
+  (auto-freeze, USD oracle caps, multisig, dead-man, subscriptions,
+  escrow, budget links) and v3 rules; proof record
+  `deployment-v5.json`, summary
+  [PHASE9-REPORT.md](./PHASE9-REPORT.md). Supersedes vault v4
+  `CD7C5KAMUDWVBZ524IPFFIGQDJNXO4FZLA5LIEFCWILQC7OKIJBCBM7W`.
 - Vault v2 (multi-agent, historical): `CCS7PRHWIE3DZEV5YA352AUQITRUTF2DBDG776FJX7MOISPDOX7Q7Z7D`
   ([explorer](https://stellar.expert/explorer/testnet/contract/CCS7PRHWIE3DZEV5YA352AUQITRUTF2DBDG776FJX7MOISPDOX7Q7Z7D))
   — agents A `GDG74QDZXYPBAT67YBKK7VDHYGTEZBSIWDWKWZKTLFT4OZ6G76YBTU2M`
@@ -196,7 +202,7 @@ phase 8 in [PHASE8-REPORT.md](./PHASE8-REPORT.md). Queued next phase
 ## What was added in phase 7
 
 - **Create your own vault** — connected Varial wallet deploys its own
-  vault (now v4 WASM) from the uploaded WASM hash and becomes owner; demo vs
+  vault (now v5 WASM) from the uploaded WASM hash and becomes owner; demo vs
   my-vault context is labeled, non-owner demo actions are blocked
   pre-sign with a clear message. Proof:
   `deployment-own-vault-proof.json`.
@@ -290,8 +296,8 @@ Everyday version first; contract names are in the integration guide
 - **Working product (30)** — deployed multi-agent vault,
   one-command two-agent demo with real testnet txs, live-data
   dashboard listing every agent/policy, dual-rail merchant server,
-  55 contract + 8 server + owner-console/wallet browser harnesses +
-  SDK/CLI/notify/template tests; v4 safeguards proven on testnet.
+  68 contract + 8 server + owner-console/wallet browser harnesses +
+  SDK/CLI/notify/template tests; v5 features and v4 safeguards proven on testnet.
 - **Innovation (25)** — moves the x402 spending limit from agent code
   into an on-chain policy contract (smart-account-style delegation
   applied to agent payments); combines x402 + Soroban policy
@@ -339,7 +345,7 @@ Everyday version first; contract names are in the integration guide
 
 ## Project layout (for developers)
 
-- `contracts/leash-vault/` — Soroban multi-agent vault + per-agent policy enforcement (Rust, 55 unit tests)
+- `contracts/leash-vault/` — Soroban multi-agent vault + per-agent policy enforcement (Rust, 68 unit tests)
 - `agent/` — Leash client (`leash-client.mjs`), rogue-agent demo, stock x402 payer
 - `server/` — dual-rail paid API, strict proof verification, replay store, tests
 - `dashboard/` — landing + live dashboard + Varial owner console

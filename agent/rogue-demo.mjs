@@ -21,23 +21,22 @@
 //   8. B buys again -> 200. Revoking A never touched B.
 //   9. Owner re-enables A with a fresh policy; A buys -> 200.
 //  10. Replay of A's first payment hash -> 402 already redeemed.
-import { readFileSync, mkdtempSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadKeypair, usdc } from "../scripts/lib.mjs";
+import { usdc } from "../scripts/lib.mjs";
+import { bootstrapDemo } from "./demo-bootstrap.mjs";
 import { addrScVal, i128ScVal, getVaultState, fmtUsdc } from "../shared/chain.mjs";
 import { createApp } from "../server/app.mjs";
 import { ReplayStore } from "../server/replay-store.mjs";
 import { LeashClient } from "./leash-client.mjs";
 import { callVault, simulateVault, submitExpectingFailure, payArgs, setPolicyArgs } from "./vault.mjs";
 
-const { vaultContractId: VAULT } = JSON.parse(
-  readFileSync(new URL("../deployment.json", import.meta.url), "utf8"),
-);
-const owner = loadKeypair("owner");
-const agentA = loadKeypair("agent");
-const agentB = loadKeypair("agent-b");
-const merchant = loadKeypair("merchant");
+// Clean checkout: no local keys -> ephemeral accounts + fresh vault
+// are created automatically (see demo-bootstrap.mjs). Maintainer
+// checkout: runs against the shared demo vault in deployment.json.
+const { vault: VAULT, owner, agentA, agentB, merchant } =
+  await bootstrapDemo();
 const explorer = (h) => `https://stellar.expert/explorer/testnet/tx/${h}`;
 const step = (n, msg) => console.log(`\n[${n}] ${msg}`);
 function assert(cond, msg) {

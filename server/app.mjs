@@ -72,17 +72,17 @@ export function createApp(config = {}) {
       `after ${maxAgeSecs}s and can be redeemed once.`,
     acceptedAgents: allowedAgents,
     assets: [
-      { symbol: "USDC", token: USDC_CONTRACT, vaultContractId: vault ?? null, vaultVersion: 3 },
+      { symbol: "USDC", token: USDC_CONTRACT, vaultContractId: vault ?? null, vaultVersion: 5 },
       {
         symbol: "EURC",
         token: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ",
         vaultContractId: "CCAABMKS2JNKRESVGUGJC4FKQVZ3Q45MUHYVMCF33QMUHR2ZE74AF6FD",
         vaultVersion: 2,
-        note: "second-asset EURC vault, still vault v2 (USDC demo vault is v3); this endpoint prices in USDC",
+        note: "second-asset EURC vault, still vault v2 (USDC demo vault is v5); this endpoint prices in USDC",
       },
     ],
     rails: ["x402-exact", "leash-vault"],
-    mpp: "MPP rail cancelled — not offered. Leash policy enforcement applies to the vault rail; amounts above an agent approval threshold (vault v3) queue for owner approval instead of paying instantly.",
+    mpp: "MPP rail cancelled - not offered. Leash policy enforcement applies to the vault rail; amounts above an agent approval threshold queue for owner approval instead of paying instantly.",
     policyEndpoint: "/leash/policy?agent=<agent address>",
     termsEndpoint: "/leash/terms",
   };
@@ -113,7 +113,9 @@ export function createApp(config = {}) {
   app.get("/api/protected", async (req, res, next) => {
     const txHash = req.header("x-leash-payment");
     if (!txHash) {
-      res.setHeader("x-leash-terms", JSON.stringify(leashTerms));
+      // Header values must be latin1-safe; strip anything else.
+      const headerJson = JSON.stringify(leashTerms).replace(/[^\x20-\x7E]/g, "-");
+      res.setHeader("x-leash-terms", headerJson);
       return next();
     }
     try {
