@@ -17,7 +17,7 @@ demo vault. Live on **Stellar testnet**.
 
 - **Website (live dashboard):** https://leash-xenon231techs-projects.vercel.app/
 - **Repository:** https://github.com/xenon231tech/leash
-- [![CI](https://github.com/xenon231tech/leash/actions/workflows/ci.yml/badge.svg)](https://github.com/xenon231tech/leash/actions/workflows/ci.yml)
+- Tests: `npm run test:server` (8) and `npm run test:contract` (68 Rust) — run locally; the GitHub Actions workflow (`.github/workflows/ci.yml`) is in the repo but not yet enabled on GitHub (workflow permission pending).
 
 ## The problem, in plain words
 
